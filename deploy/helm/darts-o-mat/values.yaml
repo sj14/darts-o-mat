@@ -97,7 +97,7 @@ postgresql:
   enabled: false
   image:
     repository: postgres
-    tag: "18"
+    tag: "19"
     pullPolicy: IfNotPresent
   auth:
     username: darts-o-mat
