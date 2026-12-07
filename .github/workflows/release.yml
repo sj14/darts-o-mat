@@ -71,7 +71,7 @@ jobs:
           cd dist
           if [ "$GOOS" = windows ]; then zip -qr "$archive.zip" "$name"; else tar czf "$archive.tar.gz" "$name"; fi
           rm -rf "$name"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: server-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/*
@@ -87,7 +87,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make linux windows VERSION=${{ needs.version.outputs.version }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages-linux-windows
           path: dist/*
@@ -115,7 +115,7 @@ jobs:
           (cd tools && GOARCH=${{ matrix.goarch }} ../macapp -o ../darts-o-cam.app -version "$VERSION")
           mkdir -p dist
           ditto -c -k --keepParent darts-o-cam.app "dist/darts-o-cam_macos_${{ matrix.goarch }}.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: camera-macos-${{ matrix.goarch }}
           path: dist/*
@@ -182,7 +182,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
