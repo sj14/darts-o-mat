@@ -144,7 +144,7 @@ jobs:
             type=semver,pattern={{major}},enable=${{ !contains(github.ref_name, '-') }}
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
       # Built on the runner's platform for both targets (see the Containerfile), no QEMU.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         env:
           # No build record artifact: the release job downloads all artifacts of the run
           # into the release.
