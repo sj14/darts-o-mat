@@ -26,7 +26,7 @@ jobs:
     env:
       DARTS_O_MAT_TEST_POSTGRES: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -41,7 +41,7 @@ jobs:
   helm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: azure/setup-helm@v4
       - run: helm lint deploy/helm/darts-o-mat
       - run: helm template t deploy/helm/darts-o-mat > /dev/null
