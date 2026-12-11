@@ -11,9 +11,9 @@
 // previous set; within the set the legs go round from there.
 //
 // A leg lasts at most a number of rounds (Log.RoundLimit): at the end of the last round
-// the player who is ahead wins it (see the modes); while the leaders are level, the leg goes
-// on round by round until one of them is ahead at the end of a round. A mode without a
-// winner ends the game there.
+// the player who is ahead wins it (see the modes); of players who are level, the one who
+// threw later in the round, which makes up a little for the starter's head start. A mode
+// without a winner ends the game there.
 //
 // Optionally the players bull off first: each throws one dart at the bull, the closest
 // starts the first leg. Players who are equally close throw again; a player whose time
@@ -213,10 +213,9 @@ type Turn struct {
 	// nobody. Only a mode in which the others' points decide the leg needs it (cricket);
 	// in the others nobody wins without a dart of their own.
 	OnLeave func() int
-	// OnRoundLimit is called at the end of a round once the leg has lasted Log.RoundLimit
-	// rounds, and returns the player who wins the leg: the one ahead (see Leader). While the
-	// leaders are level it returns -1, and the leg goes on for another round. A mode without
-	// a winner leaves it nil: the game is over then, without a winner.
+	// OnRoundLimit is called at the end of the leg's last round (Log.RoundLimit) and returns
+	// the player who wins the leg: the one ahead (see Leader). A mode without a winner leaves
+	// it nil: the game is over then, without a winner.
 	OnRoundLimit func() int
 	// Throwers is the index of the player who threw each log entry, -1 for the others.
 	Throwers []int
@@ -266,44 +265,36 @@ func (t *Turn) FinishFor(i int) {
 	t.win(i, true)
 }
 
-// Leader returns the player ahead of all others still in the game, -1 if several are
-// level at the top. compare compares two players by their index like cmp.Compare:
-// negative when a is ahead of b.
+// Leader returns the player ahead of all others still in the game; of players who are
+// level, the one who throws later in the round (from the leg's starter on). compare
+// compares two players by their index like cmp.Compare: negative when a is ahead of b.
 func (t *Turn) Leader(compare func(a, b int) int) int {
-	leader, level := -1, false
-	for i, r := range t.Records {
-		if r.Left {
+	leader := -1
+	n := len(t.Records)
+	for k := range n {
+		i := (t.starter + k) % n
+		if t.Records[i].Left {
 			continue
 		}
-		switch {
-		case leader < 0:
+		if leader < 0 || compare(i, leader) <= 0 {
 			leader = i
-		case compare(i, leader) < 0:
-			leader, level = i, false
-		case compare(i, leader) == 0:
-			level = true
 		}
-	}
-	if level {
-		return -1
 	}
 	return leader
 }
 
-// endTurn ends the turn of the player who is up. After the last turn of a round at the
-// round limit or beyond, the player ahead wins the leg (OnRoundLimit), or the game is over
-// in a mode without a winner; while the leaders are level the next round is played.
-// Otherwise the next player throws: on a board after the takeout (wait), else at once.
+// endTurn ends the turn of the player who is up. After the last turn of the leg's last
+// round (the round limit) the player ahead wins the leg (OnRoundLimit), or the game is over
+// in a mode without a winner. Otherwise the next player throws: on a board after the
+// takeout (wait), else at once.
 func (t *Turn) endTurn(wait bool) {
-	if t.Round >= t.roundLimit && t.lastOfRound() {
+	if t.Round == t.roundLimit && t.lastOfRound() {
 		if t.OnRoundLimit == nil {
 			t.over, t.noWinner = true, true
 			return
 		}
-		if leader := t.OnRoundLimit(); leader >= 0 {
-			t.win(leader, false)
-			return
-		}
+		t.win(t.OnRoundLimit(), false)
+		return
 	}
 	if wait {
 		t.pass(nextPlayer)

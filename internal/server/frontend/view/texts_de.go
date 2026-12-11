@@ -480,16 +480,13 @@ func (textsDE) RoundLimit() string {
 	return "Höchstens Runden pro Leg"
 }
 func (textsDE) RoundLimitHint() string {
-	return "Nach der letzten Runde gewinnt, wer vorne liegt: bei X01 der niedrigste Rest, bei Around the Clock das weiteste Ziel, bei Cricket die meisten Punkte (bei Cut-Throat die wenigsten), dann die meisten Treffer. Liegen die Besten gleichauf, geht das Leg Runde um Runde weiter. Freies Werfen endet dort."
+	return "Nach der letzten Runde gewinnt, wer vorne liegt: bei X01 der niedrigste Rest, bei Around the Clock das weiteste Ziel, bei Cricket die meisten Punkte (bei Cut-Throat die wenigsten), dann die meisten Treffer. Liegen die Besten gleichauf, gewinnt, wer in der Runde später geworfen hat. Freies Werfen endet dort."
 }
 func (textsDE) MaxRounds(n int) string {
 	return "Höchstens " + strconv.Itoa(n) + " Runden"
 }
 func (textsDE) RoundOf(n, limit int) string {
 	return "Runde " + strconv.Itoa(n) + "/" + strconv.Itoa(limit)
-}
-func (textsDE) TieBreakRound(n int) string {
-	return "Runde " + strconv.Itoa(n) + " · Stechen"
 }
 func (textsDE) TurnTimeLeft() string    { return "Verbleibende Zeit für den Zug" }
 func (textsDE) Players() string         { return "Mitspieler" }

@@ -500,16 +500,13 @@ func (textsEN) RoundLimit() string {
 	return "Rounds per leg, at most"
 }
 func (textsEN) RoundLimitHint() string {
-	return "After the last round the player ahead wins the leg: in X01 the lowest rest, in Around the Clock the furthest target, in Cricket the most points (in Cut-Throat the fewest), then the most marks. If the leaders are level, the leg goes on round by round. Free throw ends there."
+	return "After the last round the player ahead wins the leg: in X01 the lowest rest, in Around the Clock the furthest target, in Cricket the most points (in Cut-Throat the fewest), then the most marks. Of players who are level, the one who threw later in the round wins. Free throw ends there."
 }
 func (textsEN) MaxRounds(n int) string {
 	return "At most " + strconv.Itoa(n) + " rounds"
 }
 func (textsEN) RoundOf(n, limit int) string {
 	return "Round " + strconv.Itoa(n) + "/" + strconv.Itoa(limit)
-}
-func (textsEN) TieBreakRound(n int) string {
-	return "Round " + strconv.Itoa(n) + " · tie-break"
 }
 func (textsEN) TurnTimeLeft() string    { return "Time left for the turn" }
 func (textsEN) Players() string         { return "Players" }

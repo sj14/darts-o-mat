@@ -629,14 +629,10 @@ func playerBoardName(v service.GameView, id int64) string {
 	return v.BoardNames[id]
 }
 
-// roundLabel is the round in the game's title: with the round limit when the game sets one
-// below the highest, and as a tie-break once the leg went past it with the leaders level
-// (see package turn).
+// roundLabel is the round in the game's title, with the round limit when the game sets one
+// below the highest.
 func roundLabel(t Texts, round, limit int) string {
-	switch {
-	case round > limit:
-		return t.TieBreakRound(round)
-	case limit < game.MaxRoundLimit:
+	if limit < game.MaxRoundLimit {
 		return t.RoundOf(round, limit)
 	}
 	return t.RoundN(round)

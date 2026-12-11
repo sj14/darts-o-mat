@@ -487,15 +487,15 @@ func throwTurns(tr *Turn, n int) {
 	}
 }
 
-// At the end of the last round the player ahead wins the leg; while the leaders are level
-// the leg goes on, and the check comes again at the end of each round.
+// At the end of the last round the player ahead wins the leg, without counting for their
+// best leg; the next leg has the limit again.
 func TestRoundLimit(t *testing.T) {
 	t.Parallel()
 	tr := Log{RoundLimit: 2, Legs: 2}.Turn(2)
-	leader, asked := -1, 0
+	asked := 0
 	tr.OnRoundLimit = func() int {
 		asked++
-		return leader
+		return 1
 	}
 
 	throwTurns(tr, 3) // round 1 and player 0's turn of round 2
@@ -503,18 +503,16 @@ func TestRoundLimit(t *testing.T) {
 		t.Fatalf("before the end of round 2: asked %d times, round %d; want not asked yet in round 2", asked, tr.Round)
 	}
 	throwTurns(tr, 1)
-	if asked != 1 || tr.Round != 3 || tr.Leg != 1 {
-		t.Fatalf("level at the limit: asked %d times, round %d, leg %d; want asked once and round 3 of leg 1", asked, tr.Round, tr.Leg)
-	}
-
-	leader = 1
-	throwTurns(tr, 2)
-	if asked != 2 || tr.Leg != 2 || tr.Records[1].Legs != 1 || tr.Round != 1 {
-		t.Fatalf("player 1 ahead after round 3: asked %d times, leg %d, legs of player 1 %d, round %d; want leg 2 in round 1",
+	if asked != 1 || tr.Leg != 2 || tr.Records[1].Legs != 1 || tr.Round != 1 {
+		t.Fatalf("after round 2: asked %d times, leg %d, legs of player 1 %d, round %d; want player 1 to win leg 1",
 			asked, tr.Leg, tr.Records[1].Legs, tr.Round)
 	}
 	if tr.Records[1].BestLeg != 0 {
 		t.Errorf("best leg %d of a leg won at the round limit, want none", tr.Records[1].BestLeg)
+	}
+	throwTurns(tr, 4)
+	if asked != 2 || !tr.Over() || tr.Player != 1 {
+		t.Errorf("after two rounds of leg 2: asked %d times, over %v, winner %d; want player 1 to win the game", asked, tr.Over(), tr.Player)
 	}
 }
 
@@ -564,6 +562,8 @@ func TestRoundLimitWithoutWinner(t *testing.T) {
 	}
 }
 
+// The leader is the player ahead; of players who are level, the one who throws later in
+// the round, counted from the leg's starter. Players who left don't count.
 func TestLeader(t *testing.T) {
 	t.Parallel()
 	tr := Log{}.Turn(3)
@@ -573,12 +573,15 @@ func TestLeader(t *testing.T) {
 		t.Errorf("leader %d, want player 2 with the lowest score", got)
 	}
 	scores[2] = 40
-	if got := tr.Leader(lowest); got != -1 {
-		t.Errorf("leader %d of three level players, want -1", got)
+	if got := tr.Leader(lowest); got != 2 {
+		t.Errorf("leader %d of three level players, want player 2, the last of the round", got)
 	}
-	scores[1] = 20
+	tr.starter = 2
+	if got := tr.Leader(lowest); got != 1 {
+		t.Errorf("leader %d of three level players in a leg player 2 started, want player 1", got)
+	}
 	tr.Records[1].Left = true
-	if got := tr.Leader(lowest); got != -1 {
-		t.Errorf("leader %d, want -1: the one ahead left, the others are level", got)
+	if got := tr.Leader(lowest); got != 0 {
+		t.Errorf("leader %d after player 1 left, want player 0", got)
 	}
 }

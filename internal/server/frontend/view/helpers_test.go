@@ -399,7 +399,7 @@ func TestFreeThrowLeaveEndsForTheLastOne(t *testing.T) {
 	}
 }
 
-// The title shows the round limit only below the highest one, and a tie-break past it.
+// The title shows the round limit only below the highest one.
 func TestRoundLabel(t *testing.T) {
 	t.Parallel()
 	en := textsOf(i18n.English)
@@ -409,8 +409,6 @@ func TestRoundLabel(t *testing.T) {
 	}{
 		{7, game.MaxRoundLimit, "Round 7"},
 		{7, 20, "Round 7/20"},
-		{21, 20, "Round 21 · tie-break"},
-		{101, game.MaxRoundLimit, "Round 101 · tie-break"},
 	} {
 		if got := roundLabel(en, tt.round, tt.limit); got != tt.want {
 			t.Errorf("round %d of %d: %q, want %q", tt.round, tt.limit, got, tt.want)

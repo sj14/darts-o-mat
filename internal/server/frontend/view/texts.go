@@ -50,7 +50,6 @@ type Texts interface {
 	LegN(n int) string
 	RoundN(n int) string
 	RoundOf(n, limit int) string
-	TieBreakRound(n int) string
 	InvitedToGame() string
 	Accept() string
 	Decline() string

@@ -410,4 +410,11 @@ func TestRoundLimit(t *testing.T) {
 	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 1 {
 		t.Errorf("over %v, winner %v; want player 1 with 321 left to win", st.GameOver, st.WinnerID)
 	}
+
+	// Level at the limit: the one who threw later in the round wins.
+	level := []throw.Dart{hit(20, 3), hit(20, 3), hit(20, 3), hit(20, 3), hit(20, 3), hit(20, 3)}
+	st, _ = PlayLog(s, []int64{1, 2}, turn.Log{Entries: level, RoundLimit: 1})
+	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 2 {
+		t.Errorf("level: over %v, winner %v; want player 2, who threw second", st.GameOver, st.WinnerID)
+	}
 }
