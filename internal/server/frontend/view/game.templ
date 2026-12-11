@@ -455,12 +455,14 @@ templ targetMarks(targets []uint8) {
 	<path d={ dimPath(targets) } fill="#000" fill-opacity="0.6" fill-rule="evenodd" pointer-events="none"></path>
 	for _, target := range targets {
 		<path d={ targetPath(target) } fill="none" stroke={ boardTarget } stroke-width="4" stroke-linejoin="round" pointer-events="none"></path>
-		if target == dartboard.BullNumber {
-			// The bull is small on the board: a ring around it makes it easy to spot.
-			<circle cx="228" cy="228" r="26" fill="none" stroke={ boardTarget } stroke-width="4" pointer-events="none"></circle>
-		}
 	}
 	if len(targets) == 1 {
+		if targets[0] == dartboard.BullNumber {
+			// The bull is small on the board: a ring around it makes it easy to spot. Only
+			// as the single target: beside others (cricket) the ring would cut through the
+			// inner singles of every number.
+			<circle cx="228" cy="228" r="26" fill="none" stroke={ boardTarget } stroke-width="4" pointer-events="none"></circle>
+		}
 		// A wide soft edge that lights up and fades.
 		<g class="animate-target" pointer-events="none">
 			<path d={ targetPath(targets[0]) } fill="none" stroke={ boardTarget } stroke-width="12" stroke-opacity="0.5" stroke-linejoin="round"></path>
