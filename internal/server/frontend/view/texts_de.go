@@ -300,10 +300,12 @@ func (textsDE) BoardWarning(board string) string {
 func (textsDE) ErrCantLeave() string {
 	return "Du kannst dieses Spiel nicht verlassen."
 }
-func (textsDE) EnterDart() string   { return "Dart eintragen" }
-func (textsDE) HideKeypad() string  { return "Keypad ausblenden" }
-func (textsDE) PlayOnBoard() string { return "Auf diesem Board spielen" }
-func (textsDE) RemoveBoard() string { return "Kein Board: Darts von Hand eingeben" }
+func (textsDE) EnterDart() string     { return "Dart eintragen" }
+func (textsDE) HideKeypad() string    { return "Keypad ausblenden" }
+func (textsDE) ShowKeypad() string    { return "Keypad zeigen" }
+func (textsDE) ShowDartboard() string { return "Dartscheibe zeigen" }
+func (textsDE) PlayOnBoard() string   { return "Auf diesem Board spielen" }
+func (textsDE) RemoveBoard() string   { return "Kein Board: Darts von Hand eingeben" }
 func (textsDE) RemoveBoardConfirm() string {
 	return "Deine Spieler vom Board nehmen? Ab jetzt gibst du ihre Darts von Hand ein, zum Beispiel weil das Board kaputt ist."
 }

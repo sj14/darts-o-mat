@@ -36,7 +36,7 @@ darts-o-cam, for the computer the cameras are connected to, is on the same page:
 1. Start darts-o-cam on the computer the cameras are connected to, add the cameras and calibrate them once: [darts-o-cam → start](cmd/darts-o-cam/README.md#start).
 2. In darts-o-mat, create your board under "Boards" and click "Create camera token".
 3. Enter the server address and the token in darts-o-cam under "Settings".
-4. Select this board when starting a game. The darts now appear by themselves and the keypad gives way to a large board. If a dart is missed, add it at the next free place of the visit; click a dart of yours to correct it.
+4. Select this board when starting a game. The darts now appear by themselves on the board. If a dart is missed, add it at the next free place of the visit; click a dart of yours to correct it.
 
 On a board the next player is only up once the darts have been pulled out – the camera notices that (if it misses it, the next player's first dart counts as pulled out); without a camera, tap "Darts pulled out". If a dart of the visit is missing (e.g. bounced out), it counts as a miss.
 

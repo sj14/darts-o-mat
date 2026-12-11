@@ -307,10 +307,12 @@ func (textsEN) BoardWarning(board string) string {
 func (textsEN) ErrCantLeave() string {
 	return "You can't leave this game."
 }
-func (textsEN) EnterDart() string   { return "Enter a dart" }
-func (textsEN) HideKeypad() string  { return "Hide keypad" }
-func (textsEN) PlayOnBoard() string { return "Play on this board" }
-func (textsEN) RemoveBoard() string { return "No board: enter the darts by hand" }
+func (textsEN) EnterDart() string     { return "Enter a dart" }
+func (textsEN) HideKeypad() string    { return "Hide keypad" }
+func (textsEN) ShowKeypad() string    { return "Show keypad" }
+func (textsEN) ShowDartboard() string { return "Show dartboard" }
+func (textsEN) PlayOnBoard() string   { return "Play on this board" }
+func (textsEN) RemoveBoard() string   { return "No board: enter the darts by hand" }
 func (textsEN) RemoveBoardConfirm() string {
 	return "Take your players off the board? From now on you enter their darts by hand, for example because the board is broken."
 }

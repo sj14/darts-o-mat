@@ -43,6 +43,23 @@ func TestBoardFields(t *testing.T) {
 	}
 }
 
+// TestMissFields checks that the ring around the playing area is a miss beside each number.
+func TestMissFields(t *testing.T) {
+	t.Parallel()
+	if len(missFields) != len(dartboard.Segments) {
+		t.Fatalf("got %d miss fields, want one per number", len(missFields))
+	}
+	for i, f := range missFields {
+		d := throw.Dart{Number: f.Number, Segment: f.Segment}
+		if f.Segment != dartboard.Miss || f.Number != dartboard.Segments[i] {
+			t.Errorf("miss field %d is %d %s, want a miss beside %d", i, f.Number, f.Segment, dartboard.Segments[i])
+		}
+		if err := d.Validate(); err != nil {
+			t.Errorf("miss field %d isn't a valid dart: %v", i, err)
+		}
+	}
+}
+
 func TestFieldVals(t *testing.T) {
 	t.Parallel()
 	f := boardField{Number: 20, Segment: dartboard.Inner}
@@ -62,7 +79,7 @@ func TestBoardShowsTheHeatmapOfFreeThrow(t *testing.T) {
 	render := func(v service.GameView) string {
 		t.Helper()
 		var b bytes.Buffer
-		if err := dartboardView(v, progressOf(v), false, "").Render(context.Background(), &b); err != nil {
+		if err := dartboardView(v, progressOf(v), "").Render(context.Background(), &b); err != nil {
 			t.Fatal(err)
 		}
 		return b.String()

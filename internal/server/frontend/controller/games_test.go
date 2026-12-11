@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
@@ -29,6 +30,7 @@ func TestDartFromForm(t *testing.T) {
 		{"keypad single bull", url.Values{"number": {"25"}, "segment": {"single"}}, throw.Dart{Number: 25, Segment: dartboard.Bull}, true},
 		{"keypad double bull", url.Values{"number": {"25"}, "segment": {"double"}}, throw.Dart{Number: 25, Segment: dartboard.Bullseye}, true},
 		{"miss", url.Values{"miss": {"true"}}, throw.Dart{Segment: dartboard.Miss}, true},
+		{"miss beside a number (board)", url.Values{"number": {"7"}, "segment": {"miss"}}, throw.Dart{Number: 7, Segment: dartboard.Miss}, true},
 		{"unknown segment", url.Values{"number": {"20"}, "segment": {"middle"}}, throw.Dart{}, false},
 		{"no segment is left to validation", url.Values{"number": {"20"}}, throw.Dart{Number: 20, Segment: dartboard.NoSegment}, true},
 		{"no number", url.Values{"segment": {"inner"}}, throw.Dart{}, false},
@@ -44,5 +46,27 @@ func TestDartFromForm(t *testing.T) {
 				t.Errorf("got %+v, %v, want %+v, %v", got, ok, tt.want, tt.ok)
 			}
 		})
+	}
+}
+
+// Choosing the keypad or the board stores it in a cookie for this device and loads the
+// game page again; anything but the keypad is the board.
+func TestChooseInput(t *testing.T) {
+	t.Parallel()
+	router := chi.NewRouter()
+	router.Post("/games/{id}/input", (&Controller{}).chooseInput)
+	for input, want := range map[string]string{"keypad": "keypad", "board": "board", "": "board"} {
+		form := url.Values{"input": {input}}
+		r := httptest.NewRequest(http.MethodPost, "/games/7/input", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/games/7" {
+			t.Errorf("input %q: status %d to %q, want 303 to the game", input, w.Code, w.Header().Get("Location"))
+		}
+		cookies := w.Result().Cookies()
+		if len(cookies) != 1 || cookies[0].Name != inputCookie || cookies[0].Value != want {
+			t.Errorf("input %q: cookies %v, want %s=%s", input, cookies, inputCookie, want)
+		}
 	}
 }

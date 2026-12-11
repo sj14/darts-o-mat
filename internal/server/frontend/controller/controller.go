@@ -46,6 +46,7 @@ func (c *Controller) Routes() http.Handler {
 
 	r.Group(func(r chi.Router) {
 		r.Use(auth.Require(c.svc, c.loggedOut))
+		r.Use(inputMiddleware)
 
 		r.Get("/", c.home)
 		r.Post("/language", c.setLanguage)
@@ -90,6 +91,7 @@ func (c *Controller) Routes() http.Handler {
 		r.Get("/games/{id}/darts/{dartID}", c.showEditDart)
 		r.Post("/games/{id}/darts/{dartID}", c.editDart)
 		r.Post("/games/{id}/undo", c.undoDart)
+		r.Post("/games/{id}/input", c.chooseInput)
 		r.Post("/games/{id}/takeout", c.takeout)
 		r.Post("/games/{id}/ratings/{playerID}", c.ratePlayer)
 		r.Post("/games/{id}/leave", c.leaveGame)

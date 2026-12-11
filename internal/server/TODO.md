@@ -4,7 +4,7 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 ## Game page
 
-- Hide the keypad by default where the board can be clicked, and enter the position with a second click into the board (left out 2026-11-21: a click on the board enters only the field, without a position, and the keypad stays).
+- Enter a dart's position with a second click into the board, so darts entered by hand reach the heatmap (left out 2026-11-21: a click on the board enters only the field, without a position).
 
 ## Game modes
 

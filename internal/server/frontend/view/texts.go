@@ -225,6 +225,8 @@ type Texts interface {
 	BoardWarning(board string) string
 	ErrCantLeave() string
 	HideKeypad() string
+	ShowKeypad() string
+	ShowDartboard() string
 	Starts(name string) string
 	SetTo(name string) string
 	LegTo(name string) string

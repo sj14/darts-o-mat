@@ -140,7 +140,7 @@ func TestBoardAction(t *testing.T) {
 		{"my turn with cameras", withCamera, turnOf(ben), nil, enter},
 		{"another account's turn", v, turnOf(ben), nil, ""},
 		{"my bot's turn", v, turnOf(robo), nil, ""},
-		{"bull-off", v, bullOff, nil, ""},
+		{"bull-off", v, bullOff, nil, enter},
 		{"takeout pending", v, takeout, nil, ""},
 		{"correcting a dart", v, turnOf(ben), dart, correct},
 		{"correcting in the bull-off", v, bullOff, dart, correct},
@@ -149,6 +149,55 @@ func TestBoardAction(t *testing.T) {
 	for _, tt := range tests {
 		if got := boardAction(tt.v, tt.p, tt.editing); got != tt.want {
 			t.Errorf("%s: boardAction = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestKeypadShown(t *testing.T) {
+	t.Parallel()
+	board := int64(1)
+	const anna, ben = int64(10), int64(20)
+	v := service.GameView{CanThrow: true, Mine: []int64{anna}}
+	v.Game.Participants = []game.Participant{
+		{PlayerID: anna, Status: game.InvitationAccepted},
+		{PlayerID: ben, Status: game.InvitationAccepted, BoardID: &board},
+	}
+	withCamera := v
+	withCamera.Mine = []int64{ben}
+	turnOf := func(current int64) progress {
+		return progress{State: turn.State{CurrentPlayerID: &current}}
+	}
+	bullOff := turnOf(anna)
+	bullOff.BullingOff = true
+	takeout := turnOf(anna)
+	takeout.WaitingForTakeout = true
+	dart := &throw.Dart{ID: 7}
+
+	tests := []struct {
+		name           string
+		v              service.GameView
+		p              progress
+		editing        *throw.Dart
+		adding, keypad bool
+		want, choose   bool
+	}{
+		{"by hand, the board chosen", v, turnOf(anna), nil, false, false, false, true},
+		{"by hand, the keypad chosen", v, turnOf(anna), nil, false, true, true, true},
+		{"bull-off by hand, the keypad chosen", v, bullOff, nil, false, true, true, true},
+		{"takeout pending", v, takeout, nil, false, true, false, false},
+		{"another account's turn", v, turnOf(ben), nil, false, true, false, false},
+		{"cameras, the keypad chosen", withCamera, turnOf(ben), nil, false, true, false, false},
+		{"cameras, a dart they missed", withCamera, turnOf(ben), nil, true, false, true, false},
+		{"correcting, the board chosen", v, turnOf(anna), dart, false, false, false, false},
+		{"correcting, the keypad chosen", v, turnOf(anna), dart, false, true, true, false},
+	}
+	for _, tt := range tests {
+		ctx := WithKeypad(context.Background(), tt.keypad)
+		if got := keypadShown(ctx, tt.v, tt.p, tt.editing, tt.adding); got != tt.want {
+			t.Errorf("%s: keypadShown = %v, want %v", tt.name, got, tt.want)
+		}
+		if got := mayChooseInput(tt.v, tt.p, tt.editing, tt.adding); got != tt.choose {
+			t.Errorf("%s: mayChooseInput = %v, want %v", tt.name, got, tt.choose)
 		}
 	}
 }

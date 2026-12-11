@@ -20,6 +20,9 @@ const (
 	boardSize    = 456.0
 	boardCenter  = boardSize / 2
 	boardViewBox = "0 0 456 456"
+	// boardEdge is the radius of the black ring with the numbers around the playing area
+	// (the circle drawn first in dartboardView).
+	boardEdge = 226.0
 )
 
 // boardField is a field of the drawn board: what it looks like, and what a dart in it is.
@@ -56,8 +59,9 @@ const (
 )
 
 // boardFields are the 82 fields of the board: per number inner single, triple, outer
-// single and double, then the bull and the bullseye on top.
-var boardFields, boardNumbers = drawBoard()
+// single and double, then the bull and the bullseye on top. missFields are the 20 parts of
+// the black ring around them, a miss beside the number.
+var boardFields, missFields, boardNumbers = drawBoard()
 
 // svgX and svgY turn a board position into drawing coordinates.
 func svgX(p dartboard.Point) string { return strconv.FormatFloat(boardCenter+p.X, 'f', 2, 64) }
@@ -83,8 +87,8 @@ func circlePath(r float64) string {
 	return fmt.Sprintf("M%g %gA%g %g 0 1 0 %g %gA%g %g 0 1 0 %g %gZ", boardCenter-r, boardCenter, r, r, boardCenter+r, boardCenter, r, r, boardCenter-r, boardCenter)
 }
 
-func drawBoard() ([]boardField, []boardNumber) {
-	var fields []boardField
+func drawBoard() ([]boardField, []boardField, []boardNumber) {
+	var fields, misses []boardField
 	var numbers []boardNumber
 	for i, n := range dartboard.Segments {
 		center := float64(i) * dartboard.SegmentAngle
@@ -99,6 +103,7 @@ func drawBoard() ([]boardField, []boardNumber) {
 			boardField{Path: ringPath(dartboard.TripleOuterRadius, dartboard.DoubleInnerRadius, a1, a2), Fill: single, Number: n, Segment: dartboard.Outer},
 			boardField{Path: ringPath(dartboard.DoubleInnerRadius, dartboard.DoubleOuterRadius, a1, a2), Fill: ring, Number: n, Segment: dartboard.Double},
 		)
+		misses = append(misses, boardField{Path: ringPath(dartboard.DoubleOuterRadius, boardEdge, a1, a2), Number: n, Segment: dartboard.Miss})
 		p := dartboard.Polar(197, center)
 		numbers = append(numbers, boardNumber{X: svgX(p), Y: svgY(p), Text: strconv.Itoa(int(n))})
 	}
@@ -106,7 +111,7 @@ func drawBoard() ([]boardField, []boardNumber) {
 		boardField{Path: circlePath(dartboard.BullRadius), Fill: boardGreen, Number: dartboard.BullNumber, Segment: dartboard.Bull},
 		boardField{Path: circlePath(dartboard.BullseyeRadius), Fill: boardRed, Number: dartboard.BullNumber, Segment: dartboard.Bullseye},
 	)
-	return fields, numbers
+	return fields, misses, numbers
 }
 
 // targetPath outlines the field to hit next in around the clock: the whole segment of

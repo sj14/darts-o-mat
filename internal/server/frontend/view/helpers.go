@@ -695,9 +695,9 @@ func mayEditDart(v service.GameView, d throw.Dart) bool {
 }
 
 // handEntry reports whether the viewer enters the darts of the player who is up by hand:
-// that player is one of theirs and has no board with cameras. Then the page shows the
-// keypad; otherwise the darts come from cameras or from another account, and the page
-// gives the room to the board.
+// that player is one of theirs and has no board with cameras. Then the page offers the
+// keypad in place of the board (inputToggle); otherwise the darts come from cameras or
+// from another account, and the page shows the board.
 func handEntry(v service.GameView, p progress) bool {
 	if p.CurrentPlayerID == nil || !v.IsMine(*p.CurrentPlayerID) {
 		return false
@@ -727,12 +727,46 @@ func correcting(v service.GameView, editing *throw.Dart) bool {
 	return editing != nil && v.CanThrow
 }
 
+// keypadShown reports whether the page shows the keypad in place of the board: to enter
+// a dart the cameras missed (adding, the viewer asked for it), or, where the viewer chose
+// the keypad on this device (keypadChosen), to correct a dart or to enter the next one by
+// hand. In the bull-off the keypad is its buttons (bullOffKeys).
+func keypadShown(ctx context.Context, v service.GameView, p progress, editing *throw.Dart, adding bool) bool {
+	if correcting(v, editing) {
+		return keypadChosen(ctx)
+	}
+	return mayEnterDart(v, p) && (adding || keypadChosen(ctx) && handEntry(v, p))
+}
+
+// mayChooseInput reports whether the page offers to switch between the board and the
+// keypad (inputToggle): where the viewer enters the next dart by hand, not while a dart is
+// corrected or one the cameras missed is entered, which a reload of the page would end.
+func mayChooseInput(v service.GameView, p progress, editing *throw.Dart, adding bool) bool {
+	return editing == nil && !adding && entersByHand(v, p)
+}
+
+// inputToggleClass is the look of inputToggle: a chip like the board menu beside it.
+const inputToggleClass = "rounded-full border border-white/20 bg-white/10 px-3 py-1 hover:bg-white/15"
+
+type keypadKey struct{}
+
+// WithKeypad returns ctx with the viewer's choice of input on this device: the keypad
+// (true) or the board.
+func WithKeypad(ctx context.Context, keypad bool) context.Context {
+	return context.WithValue(ctx, keypadKey{}, keypad)
+}
+
+// keypadChosen reports whether the viewer chose the keypad over the board (WithKeypad).
+func keypadChosen(ctx context.Context) bool {
+	keypad, _ := ctx.Value(keypadKey{}).(bool)
+	return keypad
+}
+
 // boardAction is where a click on a field of the board posts its dart, "" if the board is
 // only a picture. While a dart is corrected (correcting), the click corrects it like the
 // keypad. Otherwise it enters the next dart if the viewer may (mayEnterDart) for one of
-// their players, with or without cameras (for a dart the cameras missed), but not for a bot
-// (botUp, the server throws for it) and not in the bull-off, where only the bull, the
-// bullseye and a miss count (bullOffPanel).
+// their players, with or without cameras (for a dart the cameras missed), also in the
+// bull-off, but not for a bot (botUp, the server throws for it).
 func boardAction(v service.GameView, p progress, editing *throw.Dart) string {
 	switch {
 	case editing != nil:
@@ -740,7 +774,7 @@ func boardAction(v service.GameView, p progress, editing *throw.Dart) string {
 			return dartEditURL(v, *editing)
 		}
 		return ""
-	case !p.BullingOff && !botUp(v, p) && mayEnterDart(v, p) && p.CurrentPlayerID != nil && v.IsMine(*p.CurrentPlayerID):
+	case !botUp(v, p) && mayEnterDart(v, p) && p.CurrentPlayerID != nil && v.IsMine(*p.CurrentPlayerID):
 		return gameURL(v.Game.ID, "/darts")
 	}
 	return ""

@@ -325,6 +325,46 @@ func (c *Controller) renderBoard(w http.ResponseWriter, r *http.Request, id int6
 	render(w, r, http.StatusOK, view.Board(v, msg))
 }
 
+// inputCookie keeps how the viewer enters darts on this device: "keypad", else on the
+// board. It is per device rather than per account: the board suits a laptop, the
+// keypad a phone, where the board's rings are only a few pixels wide.
+const inputCookie = "darts_input"
+
+// inputMiddleware puts the viewer's choice of input (inputCookie) into the context, for
+// the game page and its live updates.
+func inputMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		keypad := false
+		if cookie, err := r.Cookie(inputCookie); err == nil {
+			keypad = cookie.Value == "keypad"
+		}
+		next.ServeHTTP(w, r.WithContext(view.WithKeypad(r.Context(), keypad)))
+	})
+}
+
+// chooseInput switches the game page between the board and the keypad on this device
+// and loads the page again, so its live updates (gameEvents) read the new choice too.
+func (c *Controller) chooseInput(w http.ResponseWriter, r *http.Request) {
+	id, ok := urlID(w, r, "id")
+	if !ok {
+		return
+	}
+	value := "board"
+	if r.FormValue("input") == "keypad" {
+		value = "keypad"
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     inputCookie,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   400 * 24 * 60 * 60, // the longest browsers keep a cookie
+		HttpOnly: true,
+		Secure:   auth.IsHTTPS(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, gameURL(id), http.StatusSeeOther)
+}
+
 func gameURL(id int64) string {
 	return "/games/" + strconv.FormatInt(id, 10)
 }
