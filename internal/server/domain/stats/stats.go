@@ -196,7 +196,7 @@ func resultOf(state game.State, playerID int64) (Result, bool) {
 	}
 	r := Result{
 		PlayerID: playerID,
-		Won:      *c.WinnerID == playerID,
+		Won:      c.WinnerID != nil && *c.WinnerID == playerID, // a game without a winner has none
 		Legs:     rec.Legs,
 		Sets:     rec.Sets,
 		BestLeg:  rec.BestLeg,

@@ -398,3 +398,22 @@ func TestFreeThrowLeaveEndsForTheLastOne(t *testing.T) {
 		t.Errorf("confirm after the other player left: %q, want %q", got, texts.EndGameConfirm())
 	}
 }
+
+// The title shows the round limit only below the highest one, and a tie-break past it.
+func TestRoundLabel(t *testing.T) {
+	t.Parallel()
+	en := textsOf(i18n.English)
+	for _, tt := range []struct {
+		round, limit int
+		want         string
+	}{
+		{7, game.MaxRoundLimit, "Round 7"},
+		{7, 20, "Round 7/20"},
+		{21, 20, "Round 21 · tie-break"},
+		{101, game.MaxRoundLimit, "Round 101 · tie-break"},
+	} {
+		if got := roundLabel(en, tt.round, tt.limit); got != tt.want {
+			t.Errorf("round %d of %d: %q, want %q", tt.round, tt.limit, got, tt.want)
+		}
+	}
+}

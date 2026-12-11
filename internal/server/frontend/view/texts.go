@@ -49,6 +49,8 @@ type Texts interface {
 	SetN(n int) string
 	LegN(n int) string
 	RoundN(n int) string
+	RoundOf(n, limit int) string
+	TieBreakRound(n int) string
 	InvitedToGame() string
 	Accept() string
 	Decline() string
@@ -335,6 +337,10 @@ type Texts interface {
 	FilterSkips() string
 	TurnTime(seconds int) string
 	TurnLimitHint(skips int) string
+	// The round limit (game.Settings.RoundLimit) in the start form and the open games.
+	RoundLimit() string
+	RoundLimitHint() string
+	MaxRounds(n int) string
 	TurnTimeLeft() string
 	Players() string
 	InviteFriends() string
@@ -450,7 +456,7 @@ type Texts interface {
 	BotHitRate(rate float64) string
 	BotMPR(mpr float64) string
 	ErrNoBots() string
-	ErrEndless() string
+	ErrNoWinner() string
 	ErrBotBoard() string
 	ErrBotSpread(min, max float64) string
 	ErrTooManyBots(max int) string

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
+	"github.com/sj14/darts-o-mat/internal/common/i18n"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
@@ -92,5 +93,32 @@ func TestBoardShowsTheHeatmapOfFreeThrow(t *testing.T) {
 	v := service.GameView{Game: game.Game{Settings: game.Settings{Mode: game.ModeX01}}, State: st, Darts: log.Entries}
 	if strings.Contains(render(v), heat) {
 		t.Error("X01 with a positioned dart: a heatmap on the board")
+	}
+}
+
+// A game without a winner that reached the round limit is over: the page says it ended,
+// names no winner and shows the round with the limit.
+func TestFreeThrowOverAtTheRoundLimit(t *testing.T) {
+	t.Parallel()
+	g := game.Game{
+		Settings:     game.Settings{Mode: game.ModeFreeThrow, Legs: 1, Sets: 1, RoundLimit: game.MinRoundLimit, Rules: &freethrow.Settings{}},
+		Participants: []game.Participant{{PlayerID: 1}},
+	}
+	var darts []throw.Dart
+	for i := range game.MinRoundLimit * turn.DartsPerTurn {
+		darts = append(darts, throw.Dart{ID: int64(i + 1), PlayerID: 1, Number: 20, Segment: dartboard.Triple})
+	}
+	st, err := g.Play(darts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := service.GameView{Game: g, Started: true, State: st, Darts: darts}
+	var b bytes.Buffer
+	if err := Board(v, "").Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+	en := textsOf(i18n.English)
+	if page := b.String(); !st.Common().GameOver || !strings.Contains(page, en.GameEnded()) {
+		t.Errorf("over %v; the page doesn't say %q", st.Common().GameOver, en.GameEnded())
 	}
 }

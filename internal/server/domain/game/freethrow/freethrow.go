@@ -1,6 +1,7 @@
 // Package freethrow is the game mode without a score: the players take turns of three
-// darts and nobody wins; it goes on until they leave. It exists for the darts' positions
-// (the heatmap of each player), see game.Mode.Endless.
+// darts and nobody wins; it goes on until they leave or the round limit ends it (see package
+// turn). It exists for the darts' positions
+// (the heatmap of each player), see game.Mode.NoWinner.
 package freethrow
 
 import (
@@ -58,7 +59,8 @@ func (s State) Player(id int64) (PlayerState, bool) {
 }
 
 // PlayLog replays a game's log of darts and takeouts. Nothing is counted but the darts, and
-// the game is never over.
+// nobody wins: at the round limit the game is over without a winner (turn.Turn.OnRoundLimit
+// stays nil).
 func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	st := State{Turns: []Turn{}}
 	for _, id := range playerIDs {

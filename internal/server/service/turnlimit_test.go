@@ -176,8 +176,8 @@ func TestResumeTurnLimits(t *testing.T) {
 func TestTurnLimitValidation(t *testing.T) {
 	t.Parallel()
 	for seconds, ok := range map[int]bool{0: true, game.MinTurnSeconds: true, game.MaxTurnSeconds: true, -1: false, 5: false, game.MaxTurnSeconds + 1: false} {
-		s := x01Game(1).Settings
-		s.Legs, s.Sets, s.TurnSeconds = 1, 1, seconds
+		s := x01Game(1).Settings.WithDefaults()
+		s.TurnSeconds = seconds
 		if err := s.Validate(); (err == nil) != ok {
 			t.Errorf("%d seconds per turn: got %v, want valid %v", seconds, err, ok)
 		}

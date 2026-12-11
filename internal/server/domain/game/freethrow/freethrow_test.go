@@ -54,7 +54,7 @@ func TestTurnsPassAfterThreeDarts(t *testing.T) {
 		t.Errorf("skipped turn = %+v, want complete", last)
 	}
 
-	// The game is never over, however many darts are thrown.
+	// Nobody wins, however many darts are thrown.
 	st, err = PlayLog(Settings{}, ids, turn.Log{Entries: append(darts(1, 3), append(darts(2, 3), darts(1, 3)...)...), PlayerIDs: ids})
 	if err != nil {
 		t.Fatal(err)
@@ -116,5 +116,19 @@ func TestTheLastOneLeavingEndsIt(t *testing.T) {
 	}
 	if _, err := PlayLog(Settings{}, []int64{1}, turn.Log{Entries: []throw.Dart{{PlayerID: 1, Leave: true}}, PlayerIDs: []int64{1}}); !errors.Is(err, turn.ErrTooFewLeft) {
 		t.Errorf("a single player leaves: %v, want ErrTooFewLeft", err)
+	}
+}
+
+// At the round limit the game is over, without a winner.
+func TestRoundLimit(t *testing.T) {
+	t.Parallel()
+	ids := []int64{1, 2}
+	entries := append(darts(1, 3), darts(2, 3)...)
+	st, err := PlayLog(Settings{}, ids, turn.Log{Entries: entries, PlayerIDs: ids, RoundLimit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.GameOver || st.WinnerID != nil || !st.Turns[len(st.Turns)-1].Complete {
+		t.Errorf("over %v, winner %v; want the game over without a winner", st.GameOver, st.WinnerID)
 	}
 }

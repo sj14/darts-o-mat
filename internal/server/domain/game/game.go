@@ -25,6 +25,13 @@ const (
 	MaxTurnSeconds = 600
 )
 
+// The fewest and the most rounds a leg may last (Settings.RoundLimit); the most is also
+// the default.
+const (
+	MinRoundLimit = 5
+	MaxRoundLimit = turn.RoundLimit
+)
+
 // MaxSkips is how many turns in a row a player may skip before they leave the game.
 const MaxSkips = 3
 
@@ -37,9 +44,9 @@ const (
 	ModeFreeThrow      Mode = "free_throw"
 )
 
-// ErrEndless means the settings don't fit an endless mode (Mode.Endless): it can't be open
-// for strangers, played in legs or sets, with a bull-off, or as a tournament.
-var ErrEndless = errors.New("a game without a winner can't be open for strangers, played in legs or sets, with a bull-off or as a tournament")
+// ErrNoWinner means the settings don't fit a mode without a winner (Mode.NoWinner): it can't
+// be open for strangers, played in legs or sets, with a bull-off, or as a tournament.
+var ErrNoWinner = errors.New("a game without a winner can't be open for strangers, played in legs or sets, with a bull-off or as a tournament")
 
 // Discipline names the settings of a mode whose figures can't be compared with those of
 // its usual games (StandardDiscipline), e.g. the marks per round of a cricket with more
@@ -68,6 +75,9 @@ type Settings struct {
 	// TurnSeconds is how long a player has for their turn; if they take longer, the turn is
 	// skipped, and after MaxSkips skipped turns in a row they leave the game. 0 is no limit.
 	TurnSeconds int `bun:",notnull,default:0" json:"turn_seconds,omitempty"`
+	// RoundLimit is how many rounds a leg lasts at most: then the player ahead wins it, see
+	// package turn (a game without a winner is over). Without one it is MaxRoundLimit.
+	RoundLimit int `bun:",notnull,default:100" json:"round_limit,omitempty"`
 	// SettingsID is the row of the mode's settings in the mode's own table, set by the
 	// store (the games of a tournament share the row of the tournament).
 	SettingsID int64 `bun:",notnull,default:0" json:"-"`
@@ -80,13 +90,17 @@ type Settings struct {
 	Rules Rules `bun:"-" json:"rules"`
 }
 
-// WithDefaults fills in what wasn't given: a single leg and no sets.
+// WithDefaults fills in what wasn't given: a single leg, no sets and the highest round
+// limit.
 func (s Settings) WithDefaults() Settings {
 	if s.Legs == 0 {
 		s.Legs = 1
 	}
 	if s.Sets == 0 {
 		s.Sets = 1
+	}
+	if s.RoundLimit == 0 {
+		s.RoundLimit = MaxRoundLimit
 	}
 	return s
 }
@@ -98,8 +112,11 @@ func (s Settings) Validate() error {
 	if s.Sets < 1 || s.Sets > MaxSets {
 		return fmt.Errorf("sets must be between 1 and %d", MaxSets)
 	}
-	if s.Mode.Endless() && (s.Legs != 1 || s.Sets != 1 || s.BullOff) {
-		return ErrEndless
+	if s.Mode.NoWinner() && (s.Legs != 1 || s.Sets != 1 || s.BullOff) {
+		return ErrNoWinner
+	}
+	if s.RoundLimit < MinRoundLimit || s.RoundLimit > MaxRoundLimit {
+		return fmt.Errorf("the round limit must be between %d and %d", MinRoundLimit, MaxRoundLimit)
 	}
 	if s.TurnSeconds != 0 && (s.TurnSeconds < MinTurnSeconds || s.TurnSeconds > MaxTurnSeconds) {
 		return fmt.Errorf("the time for a turn must be between %d and %d seconds, or 0 for no limit", MinTurnSeconds, MaxTurnSeconds)
@@ -151,8 +168,8 @@ func (l Lobby) Validate(s Settings, players, min, max int) error {
 		return errors.New("seats must not be negative")
 	case l.BoardOnly && !l.Open():
 		return errors.New("only players with a board can be asked for in a game open for strangers")
-	case l.Open() && s.Mode.Endless():
-		return ErrEndless
+	case l.Open() && s.Mode.NoWinner():
+		return ErrNoWinner
 	case !l.Open():
 		return nil
 	case l.Seats < min || l.Seats > max:
@@ -370,7 +387,7 @@ type State interface {
 
 // Play replays the game's log (darts and takeouts, as stored) and returns its state.
 func (g Game) Play(entries []throw.Dart) (State, error) {
-	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff}
+	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff, RoundLimit: g.RoundLimit}
 	if g.BullOffCloser != nil {
 		if i := slices.Index(g.PlayerIDs(), *g.BullOffCloser); i >= 0 {
 			log.BullOffCloser = &i

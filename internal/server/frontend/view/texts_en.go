@@ -496,6 +496,21 @@ func (textsEN) TurnTime(seconds int) string {
 func (textsEN) TurnLimitHint(skips int) string {
 	return "Whoever takes longer misses the turn, and after " + strconv.Itoa(skips) + " missed turns in a row they leave the game."
 }
+func (textsEN) RoundLimit() string {
+	return "Rounds per leg, at most"
+}
+func (textsEN) RoundLimitHint() string {
+	return "After the last round the player ahead wins the leg: in X01 the lowest rest, in Around the Clock the furthest target, in Cricket the most points (in Cut-Throat the fewest), then the most marks. If the leaders are level, the leg goes on round by round. Free throw ends there."
+}
+func (textsEN) MaxRounds(n int) string {
+	return "At most " + strconv.Itoa(n) + " rounds"
+}
+func (textsEN) RoundOf(n, limit int) string {
+	return "Round " + strconv.Itoa(n) + "/" + strconv.Itoa(limit)
+}
+func (textsEN) TieBreakRound(n int) string {
+	return "Round " + strconv.Itoa(n) + " · tie-break"
+}
 func (textsEN) TurnTimeLeft() string    { return "Time left for the turn" }
 func (textsEN) Players() string         { return "Players" }
 func (textsEN) InviteFriends() string   { return "Invite friends" }
@@ -666,7 +681,7 @@ func (t textsEN) BotMPR(mpr float64) string      { return "≈ " + t.Decimal(mpr
 func (textsEN) ErrNoBots() string {
 	return "Bots only play in games with a winner that you set up yourselves, not in games open for strangers or in tournaments."
 }
-func (textsEN) ErrEndless() string {
+func (textsEN) ErrNoWinner() string {
 	return "Free throw has no winner: it can't be played in legs or sets, with a bull-off, open for strangers or as a tournament."
 }
 func (textsEN) ErrBotBoard() string { return "A bot throws on no board." }

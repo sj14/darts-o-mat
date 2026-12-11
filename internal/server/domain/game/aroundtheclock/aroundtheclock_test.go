@@ -234,3 +234,17 @@ func TestHit(t *testing.T) {
 		}
 	}
 }
+
+// At the round limit the furthest target wins the leg.
+func TestRoundLimit(t *testing.T) {
+	t.Parallel()
+	miss := throw.Dart{Segment: dartboard.Miss}
+	entries := []throw.Dart{hit(1, 1), hit(2, 1), miss, hit(1, 1), miss, miss}
+	st, err := PlayLog(Settings{}, []int64{1, 2}, turn.Log{Entries: entries, RoundLimit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 1 {
+		t.Errorf("over %v, winner %v; want player 1 at the 3 to win", st.GameOver, st.WinnerID)
+	}
+}

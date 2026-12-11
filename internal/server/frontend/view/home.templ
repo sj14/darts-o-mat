@@ -193,11 +193,11 @@ templ legsChoice(s game.Settings) {
 }
 
 // startChoice picks how the first player is found (not in a game without a winner, see
-// game.Mode.Endless) and the time per turn, with those of s preselected. The hint about the
+// game.Mode.NoWinner) and the time per turn, with those of s preselected. The hint about the
 // time only shows when there is a limit.
 templ startChoice(s game.Settings) {
 	<div class="grid gap-5 sm:grid-cols-2">
-		if !s.Mode.Endless() {
+		if !s.Mode.NoWinner() {
 			@fieldset(T(ctx).WhoStarts()) {
 				@checkbox("bull-off", "bull_off", "on", s.BullOff) {
 					{ T(ctx).BullOff() } <span class="text-white/40">{ T(ctx).BullOffOptionHint() }</span>
@@ -219,30 +219,47 @@ templ startChoice(s game.Settings) {
 }
 
 // moreOptions folds away what most games leave as it is: the format, who starts, the time
-// per turn, the first player and strangers (the format, who starts and strangers aren't
-// there for a game without a winner, see game.Mode.Endless). The fields stay in the form
+// per turn, the round limit, the first player and strangers (the format, who starts and strangers aren't
+// there for a game without a winner, see game.Mode.NoWinner). The fields stay in the form
 // when it is closed. It is open when a preselected value isn't the default, so nothing
 // chosen is hidden.
 templ moreOptions(m HomeModel) {
-	<details class="group/more" open?={ m.Settings.BullOff || m.Settings.TurnSeconds != 0 }>
+	<details class="group/more" open?={ m.Settings.BullOff || m.Settings.TurnSeconds != 0 || m.Settings.RoundLimit != game.MaxRoundLimit }>
 		<summary class="cursor-pointer list-none text-sm font-semibold uppercase tracking-widest text-white/50 hover:text-white/80 [&::-webkit-details-marker]:hidden">
 			<span class="group-open/more:hidden">▸ { T(ctx).MoreOptions() }</span>
 			<span class="hidden group-open/more:inline">▾ { T(ctx).MoreOptions() }</span>
 		</summary>
 		<div class="mt-5 flex flex-col gap-5">
-			if !m.Mode.Endless() {
+			if !m.Mode.NoWinner() {
 				@formatChoice()
 			}
 			@startChoice(m.Settings)
+			@roundLimitChoice(m.Settings)
 			@participants(m)
 		</div>
 	</details>
 }
 
+// roundLimitChoice picks how many rounds a leg lasts at most (game.Settings.RoundLimit),
+// with that of s preselected. The hint only shows below the highest limit (the 100 in its
+// class is game.MaxRoundLimit, written out for Tailwind).
+templ roundLimitChoice(s game.Settings) {
+	<div class="group/rounds">
+		@fieldset(T(ctx).RoundLimit()) {
+			<div class="flex flex-wrap gap-2">
+				for _, n := range roundLimits {
+					@choice("round_limit", strconv.Itoa(n), strconv.Itoa(n), s.RoundLimit == n)
+				}
+			</div>
+			<p class={ hintClass, "hidden group-has-[:checked:not([value='100'])]/rounds:block" }>{ T(ctx).RoundLimitHint() }</p>
+		}
+	</div>
+}
+
 // commonOptions are the options every mode has, below the mode's rules, and the button that
 // starts the game.
 templ commonOptions(m HomeModel, modeName string) {
-	if !m.Mode.Endless() {
+	if !m.Mode.NoWinner() {
 		@legsChoice(m.Settings)
 	}
 	@boardChoice(m)
@@ -255,7 +272,7 @@ templ commonOptions(m HomeModel, modeName string) {
 // participants lets the user open the game for strangers and pick the player it begins
 // with (their own, or a guest while they play elsewhere); the other players are added and
 // invited in the lobby. The details about strangers only show once the game is open to them;
-// a game without a winner can't be (game.Mode.Endless).
+// a game without a winner can't be (game.Mode.NoWinner).
 templ participants(m HomeModel) {
 	if len(m.Players) > 1 {
 		@fieldset(T(ctx).Players()) {
@@ -267,7 +284,7 @@ templ participants(m HomeModel) {
 			<p class={ hintClass }>{ T(ctx).FirstPlayerHint() }</p>
 		}
 	}
-	if !m.Mode.Endless() {
+	if !m.Mode.NoWinner() {
 		<div class="group/open">
 			@fieldset(T(ctx).Strangers()) {
 				@checkbox("open", "open", "on", false) {

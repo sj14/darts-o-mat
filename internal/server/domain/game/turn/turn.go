@@ -10,6 +10,11 @@
 // leg of each set is started by the next player in turn after the one who started the
 // previous set; within the set the legs go round from there.
 //
+// A leg lasts at most a number of rounds (Log.RoundLimit): at the end of the last round
+// the player who is ahead wins it (see the modes); while the leaders are level, the leg goes
+// on round by round until one of them is ahead at the end of a round. A mode without a
+// winner ends the game there.
+//
 // Optionally the players bull off first: each throws one dart at the bull, the closest
 // starts the first leg. Players who are equally close throw again; a player whose time
 // for the dart ran out is out of it.
@@ -46,6 +51,10 @@ var (
 	ErrTooFewLeft = fmt.Errorf("%w: it would leave too few players", ErrCantLeave)
 )
 
+// RoundLimit is how many rounds a leg lasts at most, unless its game sets fewer
+// (Log.RoundLimit).
+const RoundLimit = 100
+
 // MinPlayers is how many players a game needs to go on after players left it, unless its
 // Log says otherwise.
 const MinPlayers = 2
@@ -73,6 +82,9 @@ type Log struct {
 	// MinPlayers is how many players have to stay for the game to go on when others leave;
 	// 0 counts as the package's MinPlayers. A game that anyone may play alone sets 1.
 	MinPlayers int
+	// RoundLimit is how many rounds a leg lasts at most; 0 counts as the package's
+	// RoundLimit.
+	RoundLimit int
 }
 
 // Turn returns the order of play for the log's settings.
@@ -80,7 +92,7 @@ func (l Log) Turn(players int) *Turn {
 	t := &Turn{
 		Round: 1, Set: 1, Leg: 1,
 		Records: make([]Record, players), legDarts: make([]int, players), legs: max(l.Legs, 1), sets: max(l.Sets, 1), waitForTakeout: l.WaitForTakeout,
-		minPlayers: cmp.Or(l.MinPlayers, MinPlayers),
+		minPlayers: cmp.Or(l.MinPlayers, MinPlayers), roundLimit: cmp.Or(l.RoundLimit, RoundLimit),
 	}
 	if l.BullOff && players > 1 {
 		t.bull = newBullOff(players, l.BullOffCloser)
@@ -201,6 +213,11 @@ type Turn struct {
 	// nobody. Only a mode in which the others' points decide the leg needs it (cricket);
 	// in the others nobody wins without a dart of their own.
 	OnLeave func() int
+	// OnRoundLimit is called at the end of a round once the leg has lasted Log.RoundLimit
+	// rounds, and returns the player who wins the leg: the one ahead (see Leader). While the
+	// leaders are level it returns -1, and the leg goes on for another round. A mode without
+	// a winner leaves it nil: the game is over then, without a winner.
+	OnRoundLimit func() int
 	// Throwers is the index of the player who threw each log entry, -1 for the others.
 	Throwers []int
 	// Times is when the game and its finished legs and sets were played (see Replay).
@@ -213,8 +230,10 @@ type Turn struct {
 	setStarter     int   // the player who began the current set
 	waitForTakeout bool
 	minPlayers     int // players who have to stay when others leave, see Log.MinPlayers
+	roundLimit     int // rounds a leg lasts at most, see Log.RoundLimit
 	waiting        afterTakeout
 	over           bool
+	noWinner       bool     // the game is over without a winner, see OnRoundLimit
 	legWinner      *int     // who won a leg with the last dart, while the game goes on
 	setWinner      *int     // who won a set with the last dart, while the game goes on
 	bull           *bullOff // nil without bulling off
@@ -224,14 +243,14 @@ type Turn struct {
 func (t *Turn) Advance() {
 	t.count()
 	if t.Dart == DartsPerTurn {
-		t.pass(nextPlayer)
+		t.endTurn(true)
 	}
 }
 
 // End counts a dart that ends the turn early, e.g. a bust.
 func (t *Turn) End() {
 	t.count()
-	t.pass(nextPlayer)
+	t.endTurn(true)
 }
 
 // Finish counts the dart the current player finished with: they win the leg, see win.
@@ -244,14 +263,67 @@ func (t *Turn) Finish() {
 // one the winner.
 func (t *Turn) FinishFor(i int) {
 	t.count()
-	t.win(i)
+	t.win(i, true)
+}
+
+// Leader returns the player ahead of all others still in the game, -1 if several are
+// level at the top. compare compares two players by their index like cmp.Compare:
+// negative when a is ahead of b.
+func (t *Turn) Leader(compare func(a, b int) int) int {
+	leader, level := -1, false
+	for i, r := range t.Records {
+		if r.Left {
+			continue
+		}
+		switch {
+		case leader < 0:
+			leader = i
+		case compare(i, leader) < 0:
+			leader, level = i, false
+		case compare(i, leader) == 0:
+			level = true
+		}
+	}
+	if level {
+		return -1
+	}
+	return leader
+}
+
+// endTurn ends the turn of the player who is up. After the last turn of a round at the
+// round limit or beyond, the player ahead wins the leg (OnRoundLimit), or the game is over
+// in a mode without a winner; while the leaders are level the next round is played.
+// Otherwise the next player throws: on a board after the takeout (wait), else at once.
+func (t *Turn) endTurn(wait bool) {
+	if t.Round >= t.roundLimit && t.lastOfRound() {
+		if t.OnRoundLimit == nil {
+			t.over, t.noWinner = true, true
+			return
+		}
+		if leader := t.OnRoundLimit(); leader >= 0 {
+			t.win(leader, false)
+			return
+		}
+	}
+	if wait {
+		t.pass(nextPlayer)
+	} else {
+		t.do(nextPlayer)
+	}
+}
+
+// lastOfRound reports whether the player who is up throws the last turn of the round: the
+// next one in turn starts the leg.
+func (t *Turn) lastOfRound() bool {
+	return t.reaches(t.Player, t.nextActive(t.Player), t.starter)
 }
 
 // win lets player i win the leg, the set once they have won enough legs, and the game
-// once they have won enough sets.
-func (t *Turn) win(i int) {
+// once they have won enough sets. A leg finished with darts counts for the winner's best
+// leg (bestLeg), one decided at the round limit doesn't.
+func (t *Turn) win(i int, bestLeg bool) {
 	r := &t.Records[i]
-	if r.BestLeg == 0 || t.legDarts[i] < r.BestLeg {
+	if bestLeg && (r.BestLeg == 0 || t.legDarts[i] < r.BestLeg) {
 		r.BestLeg = t.legDarts[i]
 	}
 	r.Legs++
@@ -378,12 +450,12 @@ func (t *Turn) Leave(i int) error {
 	}
 	if t.OnLeave != nil && !t.legOver() {
 		if winner := t.OnLeave(); winner >= 0 {
-			t.win(winner)
+			t.win(winner, true)
 			return nil
 		}
 	}
 	if t.Player == i && !t.Waiting() {
-		t.do(nextPlayer)
+		t.endTurn(false)
 	}
 	return nil
 }
@@ -398,7 +470,7 @@ func (t *Turn) Skip() {
 	case t.BullingOff():
 		t.bullOffNext(t.bull.out(t.Player, t.Player))
 	default:
-		t.do(nextPlayer)
+		t.endTurn(false)
 	}
 }
 
@@ -430,7 +502,7 @@ func (t *Turn) Takeout() {
 		t.waiting = nothing
 		t.do(next)
 	case t.Dart > 0 && !t.over:
-		t.do(nextPlayer)
+		t.endTurn(false)
 	}
 }
 

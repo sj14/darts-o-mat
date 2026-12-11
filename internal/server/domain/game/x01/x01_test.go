@@ -397,3 +397,17 @@ func TestStatsTurnSteps(t *testing.T) {
 		t.Errorf("turns = %v, want %v", s.Turns, want)
 	}
 }
+
+// At the round limit the lowest rest wins the leg.
+func TestRoundLimit(t *testing.T) {
+	t.Parallel()
+	s := Settings{StartScore: 501, OutMode: OutModeDouble}
+	entries := []throw.Dart{hit(20, 3), hit(20, 3), hit(20, 3), hit(20, 1), hit(20, 1), hit(20, 1)}
+	st, err := PlayLog(s, []int64{1, 2}, turn.Log{Entries: entries, RoundLimit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 1 {
+		t.Errorf("over %v, winner %v; want player 1 with 321 left to win", st.GameOver, st.WinnerID)
+	}
+}

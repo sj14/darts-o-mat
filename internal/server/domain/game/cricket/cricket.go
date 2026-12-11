@@ -4,6 +4,7 @@
 package cricket
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -83,6 +84,15 @@ type PlayerState struct {
 	Points int   `json:"points"` // in the current leg
 	turn.Record
 	Stats Stats `json:"stats"`
+}
+
+// totalMarks is the player's marks on all numbers together.
+func (p PlayerState) totalMarks() int {
+	n := 0
+	for _, m := range p.Marks {
+		n += m
+	}
+	return n
 }
 
 // Closed reports whether the player has closed every number.
@@ -178,6 +188,7 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		}
 	}
 	t.OnLeave = func() int { return st.winner(s.Variant, t) }
+	t.OnRoundLimit = func() int { return t.Leader(st.compareAtLimit(s.Variant)) }
 	var cur *Turn // the turn being thrown
 
 	err := log.Replay(t, func(i int, d throw.Dart) error {
@@ -287,6 +298,20 @@ func (st *State) winner(v Variant, t *turn.Turn) int {
 		}
 	}
 	return -1
+}
+
+// compareAtLimit compares two players at the round limit for turn.Turn.Leader: the one with
+// more points is ahead (Standard), with fewer (Cut-Throat); with equal points the one with
+// more marks.
+func (st *State) compareAtLimit(v Variant) func(a, b int) int {
+	return func(a, b int) int {
+		pa, pb := st.Players[a], st.Players[b]
+		points := cmp.Compare(pb.Points, pa.Points)
+		if v == VariantCutThroat {
+			points = -points
+		}
+		return cmp.Or(points, cmp.Compare(pb.totalMarks(), pa.totalMarks()))
+	}
 }
 
 // wins reports whether player i wins the leg: they are still in the game, have closed

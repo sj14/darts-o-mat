@@ -165,6 +165,13 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 		}
 		g.TurnSeconds = seconds
 	}
+	if s := r.FormValue("round_limit"); s != "" {
+		limit, err := strconv.Atoi(s)
+		if err != nil {
+			return g, fmt.Errorf("%w: invalid round limit", service.ErrInvalid)
+		}
+		g.RoundLimit = limit
+	}
 
 	switch g.Mode {
 	case game.ModeX01:

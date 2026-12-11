@@ -95,11 +95,44 @@ func TestFreeThrowRefusesWhatNeedsAWinner(t *testing.T) {
 	} {
 		g := freeThrowGame()
 		change(&g)
-		if _, err := s.CreateGame(ctx, anna, g, 0, nil); !errors.Is(err, game.ErrEndless) || !errors.Is(err, ErrInvalid) {
-			t.Errorf("free throw with %s: %v, want ErrEndless (an ErrInvalid)", name, err)
+		if _, err := s.CreateGame(ctx, anna, g, 0, nil); !errors.Is(err, game.ErrNoWinner) || !errors.Is(err, ErrInvalid) {
+			t.Errorf("free throw with %s: %v, want ErrNoWinner (an ErrInvalid)", name, err)
 		}
 	}
-	if _, err := s.QuickMatch(ctx, anna, game.ModeFreeThrow, nil); !errors.Is(err, game.ErrEndless) || !errors.Is(err, ErrInvalid) {
-		t.Errorf("quick match of free throw: %v, want ErrEndless (an ErrInvalid)", err)
+	if _, err := s.QuickMatch(ctx, anna, game.ModeFreeThrow, nil); !errors.Is(err, game.ErrNoWinner) || !errors.Is(err, ErrInvalid) {
+		t.Errorf("quick match of free throw: %v, want ErrNoWinner (an ErrInvalid)", err)
+	}
+}
+
+// At the round limit free throw is over without a winner, and can be played again.
+func TestFreeThrowEndsAtTheRoundLimit(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newService(t)
+	anna := register(t, s, "anna")
+	g := freeThrowGame(anna.PlayerID)
+	g.RoundLimit = game.MinRoundLimit
+	v, err := createGame(ctx, s, anna, g, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Game.ID
+	for range game.MinRoundLimit * 3 {
+		if v, err = s.AddDart(ctx, anna, id, t20); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c := v.Common(); !c.GameOver || c.WinnerID != nil || v.Game.Aborted() {
+		t.Fatalf("after %d rounds: over %v, winner %v, aborted %v; want over without a winner", game.MinRoundLimit, c.GameOver, c.WinnerID, v.Game.Aborted())
+	}
+	if _, err := s.AddDart(ctx, anna, id, t20); err == nil {
+		t.Error("a dart after the round limit was taken")
+	}
+	r, err := s.Rematch(ctx, anna, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Game.Mode != game.ModeFreeThrow || r.Game.RoundLimit != game.MinRoundLimit {
+		t.Errorf("rematch: %s with a round limit of %d, want free throw with %d", r.Game.Mode, r.Game.RoundLimit, game.MinRoundLimit)
 	}
 }

@@ -523,3 +523,29 @@ func TestHit(t *testing.T) {
 		}
 	}
 }
+
+// At the round limit the points decide (more in Standard, fewer in Cut-Throat), with equal
+// points the marks.
+func TestRoundLimit(t *testing.T) {
+	t.Parallel()
+	byPoints := darts([]throw.Dart{hit(20, 3), hit(20, 3), miss}, []throw.Dart{hit(19, 3), hit(19, 3), hit(19, 3)})
+	byMarks := darts([]throw.Dart{hit(20, 3), miss, miss}, []throw.Dart{hit(20, 1), miss, miss})
+	for _, tt := range []struct {
+		name    string
+		s       Settings
+		entries []throw.Dart
+		winner  int64
+	}{
+		{"most points", standard, byPoints, 2},
+		{"fewest points", cutThroat, byPoints, 2},
+		{"equal points, most marks", standard, byMarks, 1},
+	} {
+		st, err := PlayLog(tt.s, []int64{1, 2}, turn.Log{Entries: tt.entries, RoundLimit: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !st.GameOver || st.WinnerID == nil || *st.WinnerID != tt.winner {
+			t.Errorf("%s: over %v, winner %v; want player %d", tt.name, st.GameOver, st.WinnerID, tt.winner)
+		}
+	}
+}

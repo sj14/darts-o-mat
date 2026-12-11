@@ -19,7 +19,7 @@ import (
 
 var (
 	// ErrNoBots means a bot can't take the seat: bots only play in games that aren't open
-	// for strangers, and not in tournaments or games without a winner (game.Mode.Endless).
+	// for strangers, and not in tournaments or games without a winner (game.Mode.NoWinner).
 	ErrNoBots = fmt.Errorf("%w: bots only play in games with a winner that aren't open for strangers", ErrInvalid)
 	// ErrBotBoard means a bot was to be put on a board: it throws on none.
 	ErrBotBoard = fmt.Errorf("%w: a bot throws on no board", ErrInvalid)
@@ -50,7 +50,7 @@ func (s *Service) AddBot(ctx context.Context, acc account.Account, gameID int64,
 	if l.humans(pt.mine) == 0 {
 		return ErrForbidden // a bot plays only next to a player of its account
 	}
-	if l.Open() || l.endless {
+	if l.Open() || l.noWinner {
 		return ErrNoBots
 	}
 	if bot.CheckSpread(spreadUM) != nil {
@@ -110,7 +110,7 @@ func (s *Service) freeBot(ctx context.Context, acc account.Account, taken []int6
 }
 
 // checkBotSeats checks where bots sit: only in a game that isn't open for strangers, isn't
-// part of a tournament and isn't of an endless mode (ErrNoBots), on no board (ErrBotBoard),
+// part of a tournament and isn't of a mode without a winner (ErrNoBots), on no board (ErrBotBoard),
 // with a spread (ErrBotSpread); and that only a bot has a spread.
 func (s *Service) checkBotSeats(ctx context.Context, st seat, seats []game.Participant) error {
 	players, err := s.store.GetPlayers(ctx, playerIDs(seats))
@@ -123,7 +123,7 @@ func (s *Service) checkBotSeats(ctx context.Context, st seat, seats []game.Parti
 		case !isBot && p.BotSpreadUM != 0:
 			return fmt.Errorf("%w: only a bot has a spread", ErrInvalid)
 		case !isBot:
-		case st.tournament || st.endless || st.lobby.Open():
+		case st.tournament || st.noWinner || st.lobby.Open():
 			return ErrNoBots
 		case p.BoardID != nil:
 			return ErrBotBoard

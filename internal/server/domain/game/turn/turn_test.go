@@ -479,3 +479,106 @@ func TestReplaySkip(t *testing.T) {
 		t.Errorf("a skip of 20 in the turn of 10: got %v, want ErrWrongThrower", err)
 	}
 }
+
+// throwTurns throws n whole turns of three darts.
+func throwTurns(tr *Turn, n int) {
+	for range n * DartsPerTurn {
+		tr.Advance()
+	}
+}
+
+// At the end of the last round the player ahead wins the leg; while the leaders are level
+// the leg goes on, and the check comes again at the end of each round.
+func TestRoundLimit(t *testing.T) {
+	t.Parallel()
+	tr := Log{RoundLimit: 2, Legs: 2}.Turn(2)
+	leader, asked := -1, 0
+	tr.OnRoundLimit = func() int {
+		asked++
+		return leader
+	}
+
+	throwTurns(tr, 3) // round 1 and player 0's turn of round 2
+	if asked != 0 || tr.Round != 2 {
+		t.Fatalf("before the end of round 2: asked %d times, round %d; want not asked yet in round 2", asked, tr.Round)
+	}
+	throwTurns(tr, 1)
+	if asked != 1 || tr.Round != 3 || tr.Leg != 1 {
+		t.Fatalf("level at the limit: asked %d times, round %d, leg %d; want asked once and round 3 of leg 1", asked, tr.Round, tr.Leg)
+	}
+
+	leader = 1
+	throwTurns(tr, 2)
+	if asked != 2 || tr.Leg != 2 || tr.Records[1].Legs != 1 || tr.Round != 1 {
+		t.Fatalf("player 1 ahead after round 3: asked %d times, leg %d, legs of player 1 %d, round %d; want leg 2 in round 1",
+			asked, tr.Leg, tr.Records[1].Legs, tr.Round)
+	}
+	if tr.Records[1].BestLeg != 0 {
+		t.Errorf("best leg %d of a leg won at the round limit, want none", tr.Records[1].BestLeg)
+	}
+}
+
+// On a board the leg is decided with the last dart of the round; the takeout then starts
+// the next leg and doesn't ask again.
+func TestRoundLimitWaitsForTakeout(t *testing.T) {
+	t.Parallel()
+	tr := Log{RoundLimit: 1, Legs: 2, WaitForTakeout: true}.Turn(2)
+	asked := 0
+	tr.OnRoundLimit = func() int {
+		asked++
+		return 0
+	}
+	throwTurns(tr, 1)
+	tr.Takeout()
+	throwTurns(tr, 1)
+	if asked != 1 || !tr.legOver() || tr.Records[0].Legs != 1 {
+		t.Fatalf("asked %d times, leg over %v, legs of player 0 %d; want the leg won, waiting for the takeout", asked, tr.legOver(), tr.Records[0].Legs)
+	}
+	tr.Takeout()
+	if asked != 1 || tr.Leg != 2 || tr.Waiting() {
+		t.Errorf("after the takeout: asked %d times, leg %d, waiting %v; want leg 2 without asking again", asked, tr.Leg, tr.Waiting())
+	}
+}
+
+// A turn cut short by a skip ends the round as well.
+func TestRoundLimitAfterSkip(t *testing.T) {
+	t.Parallel()
+	tr := Log{RoundLimit: 1}.Turn(2)
+	tr.OnRoundLimit = func() int { return 0 }
+	throwTurns(tr, 1)
+	tr.Advance()
+	tr.Skip()
+	if !tr.Over() || tr.Player != 0 {
+		t.Errorf("over %v, player %d; want player 0 to win the game", tr.Over(), tr.Player)
+	}
+}
+
+// A mode without a winner (no OnRoundLimit) is over at the limit, and nobody won.
+func TestRoundLimitWithoutWinner(t *testing.T) {
+	t.Parallel()
+	tr := Log{RoundLimit: 1}.Turn(1)
+	throwTurns(tr, 1)
+	st := tr.State([]int64{7})
+	if !st.GameOver || st.WinnerID != nil || st.CurrentPlayerID != nil {
+		t.Errorf("over %v, winner %v, up %v; want over without a winner", st.GameOver, st.WinnerID, st.CurrentPlayerID)
+	}
+}
+
+func TestLeader(t *testing.T) {
+	t.Parallel()
+	tr := Log{}.Turn(3)
+	scores := []int{40, 40, 10}
+	lowest := func(a, b int) int { return scores[a] - scores[b] }
+	if got := tr.Leader(lowest); got != 2 {
+		t.Errorf("leader %d, want player 2 with the lowest score", got)
+	}
+	scores[2] = 40
+	if got := tr.Leader(lowest); got != -1 {
+		t.Errorf("leader %d of three level players, want -1", got)
+	}
+	scores[1] = 20
+	tr.Records[1].Left = true
+	if got := tr.Leader(lowest); got != -1 {
+		t.Errorf("leader %d, want -1: the one ahead left, the others are level", got)
+	}
+}

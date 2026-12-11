@@ -25,7 +25,7 @@ var ErrCantLeave = turn.ErrCantLeave
 //     The returned view is empty then, the game isn't theirs anymore.
 //   - In a running game the others play on without them (a log entry throw.Dart.Leave per
 //     player, the legs and sets they won stay theirs), unless fewer than two players
-//     (one in a game without a winner, see game.Mode.Endless) would be left, or only bots:
+//     (one in a game without a winner, see game.Mode.NoWinner) would be left, or only bots:
 //     then the game is aborted. A game of one account alone is aborted by leaving it, which
 //     is what "Abort game" means there.
 //   - Leaving a game of a tournament leaves the tournament, see LeaveTournament.
@@ -84,7 +84,7 @@ func (s *Service) leave(ctx context.Context, acc account.Account, v GameView) (G
 	// Leaving a game against bots isn't leaving people, and a game without a winner can't be
 	// given up: neither counts as left early.
 	var quits []int64
-	if !v.Game.HasBots() && !v.Game.Mode.Endless() {
+	if !v.Game.HasBots() && !v.Game.Mode.NoWinner() {
 		for _, e := range entries {
 			quits = append(quits, e.PlayerID)
 		}

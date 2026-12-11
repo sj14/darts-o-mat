@@ -476,6 +476,21 @@ func (textsDE) TurnTime(seconds int) string {
 func (textsDE) TurnLimitHint(skips int) string {
 	return "Wer länger braucht, setzt aus; nach " + strconv.Itoa(skips) + " ausgesetzten Zügen in Folge ist man raus."
 }
+func (textsDE) RoundLimit() string {
+	return "Höchstens Runden pro Leg"
+}
+func (textsDE) RoundLimitHint() string {
+	return "Nach der letzten Runde gewinnt, wer vorne liegt: bei X01 der niedrigste Rest, bei Around the Clock das weiteste Ziel, bei Cricket die meisten Punkte (bei Cut-Throat die wenigsten), dann die meisten Treffer. Liegen die Besten gleichauf, geht das Leg Runde um Runde weiter. Freies Werfen endet dort."
+}
+func (textsDE) MaxRounds(n int) string {
+	return "Höchstens " + strconv.Itoa(n) + " Runden"
+}
+func (textsDE) RoundOf(n, limit int) string {
+	return "Runde " + strconv.Itoa(n) + "/" + strconv.Itoa(limit)
+}
+func (textsDE) TieBreakRound(n int) string {
+	return "Runde " + strconv.Itoa(n) + " · Stechen"
+}
 func (textsDE) TurnTimeLeft() string    { return "Verbleibende Zeit für den Zug" }
 func (textsDE) Players() string         { return "Mitspieler" }
 func (textsDE) InviteFriends() string   { return "Freunde einladen" }
@@ -643,7 +658,7 @@ func (t textsDE) BotMPR(mpr float64) string      { return "≈ " + t.Decimal(mpr
 func (textsDE) ErrNoBots() string {
 	return "Bots spielen nur in Spielen mit einem Sieger, die ihr selbst anlegt, nicht in Spielen für Fremde und nicht in Turnieren."
 }
-func (textsDE) ErrEndless() string {
+func (textsDE) ErrNoWinner() string {
 	return "Freies Werfen hat keinen Sieger: Es lässt sich nicht in Legs oder Sets, mit Ausbullen, für Fremde oder als Turnier spielen."
 }
 func (textsDE) ErrBotBoard() string { return "Ein Bot wirft auf kein Board." }

@@ -26,7 +26,7 @@ templ Stats(user string, summaries []stats.Summary, filter stats.Filter) {
 						}
 					</h2>
 					// A game without a winner has no finished games and no figures, only its heatmap.
-					if !filter.Mode.Endless() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
+					if !filter.Mode.NoWinner() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
 						<p class="text-white/50">{ T(ctx).NoFinishedGames() }</p>
 					}
 					<div class="grid gap-6 md:grid-cols-2">

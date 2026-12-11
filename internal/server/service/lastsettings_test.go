@@ -36,7 +36,7 @@ func TestNewSettings(t *testing.T) {
 		}
 	}
 
-	played := game.Settings{Mode: game.ModeX01, Legs: 3, Sets: 2, BullOff: true, TurnSeconds: 60,
+	played := game.Settings{Mode: game.ModeX01, Legs: 3, Sets: 2, BullOff: true, TurnSeconds: 60, RoundLimit: 50,
 		Rules: &x01.Settings{StartScore: 701, OutMode: x01.OutModeMaster}}
 	if _, err := s.CreateGame(ctx, anna, game.Game{Settings: played}, 0, nil); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestNewSettings(t *testing.T) {
 		t.Errorf("another account's X01 = %+v, want the defaults", got)
 	}
 
-	cup := game.Settings{Mode: game.ModeAroundTheClock, Legs: 2, Sets: 1,
+	cup := game.Settings{Mode: game.ModeAroundTheClock, Legs: 2, Sets: 1, RoundLimit: game.MaxRoundLimit,
 		Rules: &aroundtheclock.Settings{MultiplierSkips: true}}
 	tt := tournament.Tournament{Format: tournament.Knockout, Settings: cup}
 	if _, err := s.CreateTournament(ctx, anna, tt, guest.ID, nil); err != nil {
@@ -62,7 +62,7 @@ func TestNewSettings(t *testing.T) {
 	}
 
 	carl := register(t, s, "carl")
-	cricketGame := game.Settings{Mode: game.ModeCricket, Legs: 1, Sets: 1,
+	cricketGame := game.Settings{Mode: game.ModeCricket, Legs: 1, Sets: 1, RoundLimit: game.MaxRoundLimit,
 		Rules: &cricket.Settings{Variant: cricket.VariantCutThroat}}
 	if _, err := s.CreateGame(ctx, carl, game.Game{Settings: cricketGame}, 0, nil); err != nil {
 		t.Fatal(err)

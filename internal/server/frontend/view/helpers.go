@@ -155,11 +155,11 @@ func gameHeat(v service.GameView, playerID int64) stats.Heat {
 	return stats.NewHeat(points)
 }
 
-// boardHeat is the heatmap the board of a game without a winner (game.Mode.Endless) shows
+// boardHeat is the heatmap the board of a game without a winner (game.Mode.NoWinner) shows
 // instead of targets: the darts with a position of the player who is up, as gameHeat counts
 // them. False in the other modes, when nobody is up, and while there is no such dart.
 func boardHeat(v service.GameView, p progress) (stats.Heat, bool) {
-	if !v.Game.Mode.Endless() || p.CurrentPlayerID == nil {
+	if !v.Game.Mode.NoWinner() || p.CurrentPlayerID == nil {
 		return stats.Heat{}, false
 	}
 	h := gameHeat(v, *p.CurrentPlayerID)
@@ -629,6 +629,22 @@ func playerBoardName(v service.GameView, id int64) string {
 	return v.BoardNames[id]
 }
 
+// roundLabel is the round in the game's title: with the round limit when the game sets one
+// below the highest, and as a tie-break once the leg went past it with the leaders level
+// (see package turn).
+func roundLabel(t Texts, round, limit int) string {
+	switch {
+	case round > limit:
+		return t.TieBreakRound(round)
+	case limit < game.MaxRoundLimit:
+		return t.RoundOf(round, limit)
+	}
+	return t.RoundN(round)
+}
+
+// roundLimits are the round limits the start form offers (game.Settings.RoundLimit).
+var roundLimits = []int{10, 15, 20, 25, 50, game.MaxRoundLimit}
+
 // leaveLabel is the text of the button to leave a game: where leaving ends the game, in a
 // game of one account alone or when too few players or only bots would be left
 // (service.GameView.LeavingEnds), it says "abort" ("end" in a game without a winner, which
@@ -638,7 +654,7 @@ func leaveLabel(t Texts, v service.GameView) string {
 	switch {
 	case v.Game.TournamentID != nil:
 		return t.LeaveTournament()
-	case ends && v.Game.Mode.Endless():
+	case ends && v.Game.Mode.NoWinner():
 		return t.EndGame()
 	case ends:
 		return t.AbortGame()
@@ -651,7 +667,7 @@ func leaveConfirm(t Texts, v service.GameView) string {
 	switch {
 	case v.Game.TournamentID != nil:
 		return t.LeaveTournamentConfirm()
-	case ends && v.Game.Mode.Endless():
+	case ends && v.Game.Mode.NoWinner():
 		return t.EndGameConfirm()
 	case ends:
 		return t.AbortGameConfirm()
@@ -660,9 +676,9 @@ func leaveConfirm(t Texts, v service.GameView) string {
 }
 
 // abortedText is what the page says of a game that ended without a winner: aborted, but a
-// game without a winner (game.Mode.Endless) is only ended.
+// game without a winner (game.Mode.NoWinner) is only ended.
 func abortedText(t Texts, g game.Game) string {
-	if g.Mode.Endless() {
+	if g.Mode.NoWinner() {
 		return t.GameEnded()
 	}
 	return t.GameAborted()
@@ -670,7 +686,7 @@ func abortedText(t Texts, g game.Game) string {
 
 // abortedStatus is the badge for a game that ended without a winner, like abortedText.
 func abortedStatus(t Texts, g game.Game) string {
-	if g.Mode.Endless() {
+	if g.Mode.NoWinner() {
 		return t.StatusEnded()
 	}
 	return t.StatusAborted()
@@ -878,10 +894,10 @@ func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 // visitScore is the score of the visit the log's last entry finished (the third dart, a
 // bust, a checkout), shown large over the board (visitScoreView), a 180 as "180!". Not for
 // a won leg, set or game (their banners), nor in the bull-off, whose darts are in no visit,
-// nor in a game without a score (game.Mode.Endless).
+// nor in a game without a score (game.Mode.NoWinner).
 func visitScore(t Texts, v service.GameView, p progress) (lastTurn, bool) {
 	// A won set has its leg winner as well.
-	if len(v.Darts) == 0 || !p.running() || p.LegWinner != nil || v.Game.Mode.Endless() {
+	if len(v.Darts) == 0 || !p.running() || p.LegWinner != nil || v.Game.Mode.NoWinner() {
 		return lastTurn{}, false
 	}
 	last := v.Darts[len(v.Darts)-1]

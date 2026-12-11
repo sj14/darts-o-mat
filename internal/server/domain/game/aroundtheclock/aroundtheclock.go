@@ -1,6 +1,7 @@
 package aroundtheclock
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
@@ -94,6 +95,10 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		for i := range st.Players {
 			st.Players[i].Target = 1
 		}
+	}
+	// At the round limit the furthest target is ahead (the bull comes after the 20).
+	t.OnRoundLimit = func() int {
+		return t.Leader(func(a, b int) int { return cmp.Compare(st.Players[b].Target, st.Players[a].Target) })
 	}
 	var cur *Turn // the turn being thrown
 

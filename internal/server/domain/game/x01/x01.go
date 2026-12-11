@@ -1,6 +1,7 @@
 package x01
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -171,6 +172,10 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		for i := range st.Players {
 			st.Players[i].Remaining = s.StartScore
 		}
+	}
+	// At the round limit the lowest rest is ahead.
+	t.OnRoundLimit = func() int {
+		return t.Leader(func(a, b int) int { return cmp.Compare(st.Players[a].Remaining, st.Players[b].Remaining) })
 	}
 	var turnStart uint64
 	var cur *Turn // the turn being thrown

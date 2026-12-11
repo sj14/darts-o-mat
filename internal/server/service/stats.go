@@ -68,9 +68,9 @@ func (s *Service) Stats(ctx context.Context, acc account.Account, filter stats.F
 		return nil, err
 	}
 	for _, g := range games {
-		// A game without a winner never completes and has no results: replaying one, which
-		// may have gone on for thousands of darts, would be for nothing.
-		if g.Mode.Endless() {
+		// A game without a winner has no results: replaying one, which may have gone on for
+		// hundreds of darts, would be for nothing (and it would be replayed on every visit).
+		if g.Mode.NoWinner() {
 			continue
 		}
 		darts, err := s.store.ListDarts(ctx, g.ID)

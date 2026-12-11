@@ -14,7 +14,7 @@ import (
 
 func TestRulesMustFitTheMode(t *testing.T) {
 	t.Parallel()
-	ok := Settings{Mode: ModeX01, Legs: 1, Sets: 1, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}
+	ok := Settings{Mode: ModeX01, Legs: 1, Sets: 1, RoundLimit: MaxRoundLimit, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestRulesJSON(t *testing.T) {
 // Cricket's variant is written by name, and an unknown one is refused.
 func TestCricketRulesJSON(t *testing.T) {
 	t.Parallel()
-	ok := Settings{Mode: ModeCricket, Legs: 1, Sets: 1, Rules: &cricket.Settings{Variant: cricket.VariantCutThroat}}
+	ok := Settings{Mode: ModeCricket, Legs: 1, Sets: 1, RoundLimit: MaxRoundLimit, Rules: &cricket.Settings{Variant: cricket.VariantCutThroat}}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -99,11 +99,11 @@ func TestCricketRulesJSON(t *testing.T) {
 	}
 }
 
-// An endless mode has no legs, sets or bull-off and isn't open for strangers; a game of one
+// A mode without a winner has no legs, sets or bull-off and isn't open for strangers; a game of one
 // player is fine, and so is a time per turn.
-func TestEndlessModeSettings(t *testing.T) {
+func TestNoWinnerModeSettings(t *testing.T) {
 	t.Parallel()
-	settings := Settings{Mode: ModeFreeThrow, Legs: 1, Sets: 1, Rules: &freethrow.Settings{}}
+	settings := Settings{Mode: ModeFreeThrow, Legs: 1, Sets: 1, RoundLimit: MaxRoundLimit, Rules: &freethrow.Settings{}}
 	g := Game{Settings: settings, Participants: []Participant{{PlayerID: 1}}}
 	if err := g.Validate(); err != nil {
 		t.Fatalf("free throw alone: %v", err)
@@ -122,11 +122,11 @@ func TestEndlessModeSettings(t *testing.T) {
 		g := Game{Settings: settings, Participants: []Participant{{PlayerID: 1}}}
 		g.TurnSeconds = 30
 		change(&g)
-		if err := g.Validate(); !errors.Is(err, ErrEndless) {
-			t.Errorf("free throw with %s: %v, want ErrEndless", name, err)
+		if err := g.Validate(); !errors.Is(err, ErrNoWinner) {
+			t.Errorf("free throw with %s: %v, want ErrNoWinner", name, err)
 		}
 	}
-	legsInX01 := Settings{Mode: ModeX01, Legs: 3, Sets: 1, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}
+	legsInX01 := Settings{Mode: ModeX01, Legs: 3, Sets: 1, RoundLimit: MaxRoundLimit, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}
 	if err := legsInX01.Validate(); err != nil {
 		t.Errorf("legs in X01: %v", err)
 	}

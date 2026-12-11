@@ -183,7 +183,7 @@ templ lobbyRow(l service.OpenLobby, boards []board.Board) {
 				}
 				{ lobbyPlayers(ctx, l) } · { T(ctx).PlayersOfSeats(len(l.Joined), l.Seats) } · { waiting(T(ctx), l) }
 			</div>
-			if l.BoardOnly || l.Settings.BullOff || l.Settings.TurnSeconds > 0 {
+			if l.BoardOnly || l.Settings.BullOff || l.Settings.TurnSeconds > 0 || l.Settings.RoundLimit < game.MaxRoundLimit {
 				<div class="mt-1 flex flex-wrap gap-1.5">
 					if l.BoardOnly {
 						@statusBadge("📷 "+T(ctx).BoardRequired(), "bg-board-green/25 text-emerald-300")
@@ -193,6 +193,9 @@ templ lobbyRow(l service.OpenLobby, boards []board.Board) {
 					}
 					if l.Settings.TurnSeconds > 0 {
 						@statusBadge(T(ctx).TurnTime(l.Settings.TurnSeconds), "bg-white/10 text-white/60")
+					}
+					if l.Settings.RoundLimit < game.MaxRoundLimit {
+						@statusBadge(T(ctx).MaxRounds(l.Settings.RoundLimit), "bg-white/10 text-white/60")
 					}
 				</div>
 			}

@@ -14,7 +14,7 @@ type State struct {
 	Set             int    `json:"set"` // starts at 1; always 1 without sets
 	Leg             int    `json:"leg"` // in the current set, starts at 1
 	GameOver        bool   `json:"game_over"`
-	WinnerID        *int64 `json:"winner_id"` // nil until the game is over
+	WinnerID        *int64 `json:"winner_id"` // nil until the game is over, and in a game without a winner
 	// WaitingForTakeout is set when the turn is over, but the darts weren't pulled out yet
 	// (only in games played on a board, see Log.WaitForTakeout).
 	WaitingForTakeout bool `json:"waiting_for_takeout"`
@@ -155,9 +155,12 @@ func (t *Turn) State(playerIDs []int64) State {
 	if t.setWinner != nil {
 		s.SetWinner = id(*t.setWinner)
 	}
-	if t.over {
+	switch {
+	case t.over && t.noWinner:
+		s.GameOver = true
+	case t.over:
 		s.GameOver, s.WinnerID = true, id(t.Player)
-	} else {
+	default:
 		s.CurrentPlayerID = id(t.Player)
 	}
 	for i, r := range t.Records {
