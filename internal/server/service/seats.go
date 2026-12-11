@@ -44,6 +44,8 @@ type lobby struct {
 	players []player.Player
 	started bool
 	aborted bool
+	// endless is set for a game of an endless mode (game.Mode.Endless).
+	endless bool
 	// rematchOf is the finished game a game is the rematch of (game.Game.RematchOf).
 	rematchOf *int64
 }
@@ -81,7 +83,7 @@ func (l lobby) statuses() []game.InvitationStatus {
 // seat is where a new player sits, for checkSeatBoard: the boards of the others are
 // shared, and a game takes the board it is played on.
 func (l lobby) seat() seat {
-	st := seat{lobby: l.Lobby, holdsBoards: !l.ref.Tournament, tournament: l.ref.Tournament}
+	st := seat{lobby: l.Lobby, holdsBoards: !l.ref.Tournament, tournament: l.ref.Tournament, endless: l.endless}
 	if !l.ref.Tournament {
 		st.game = l.ref.ID
 	}
@@ -141,7 +143,7 @@ func (s *Service) loadLobby(ctx context.Context, ref LobbyRef) (lobby, error) {
 			return lobby{}, err
 		}
 		l.Lobby, l.seats, l.started, l.aborted = g.Lobby, g.Participants, g.Started(), g.Aborted()
-		l.rematchOf = g.RematchOf
+		l.rematchOf, l.endless = g.RematchOf, g.Mode.Endless()
 	}
 	var err error
 	if l.players, err = s.store.GetPlayers(ctx, playerIDs(l.seats)); err != nil {
@@ -242,7 +244,7 @@ func (s *Service) createGame(ctx context.Context, acc account.Account, g game.Ga
 	if err := s.checkOwnPlayers(ctx, acc, g.PlayerIDs()); err != nil {
 		return GameView{}, err
 	}
-	err = s.takeSeats(ctx, acc, seat{lobby: g.Lobby, holdsBoards: true}, g.Participants, 0, func() error {
+	err = s.takeSeats(ctx, acc, seat{lobby: g.Lobby, holdsBoards: true, endless: g.Mode.Endless()}, g.Participants, 0, func() error {
 		if err := s.store.CreateGame(ctx, &g); err != nil {
 			return err
 		}

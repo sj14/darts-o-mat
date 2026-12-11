@@ -1,10 +1,18 @@
 package view
 
 import (
+	"bytes"
+	"context"
+	"strings"
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
+	"github.com/sj14/darts-o-mat/internal/server/service"
 )
 
 // TestBoardFields checks that every field of the drawn board is a dart that can be entered,
@@ -39,5 +47,50 @@ func TestFieldVals(t *testing.T) {
 	f := boardField{Number: 20, Segment: dartboard.Inner}
 	if got, want := fieldVals(f), `{"number":"20","segment":"inner"}`; got != want {
 		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+// The board of a game without a winner shows the heatmap of the player who is up, once
+// they have a dart with a position; the board of another mode never does.
+func TestBoardShowsTheHeatmapOfFreeThrow(t *testing.T) {
+	t.Parallel()
+	x, y := 2.0, 103.0
+	positioned := throw.Dart{ID: 1, PlayerID: 1, Number: 20, Segment: dartboard.Triple, X: &x, Y: &y}
+	byHand := throw.Dart{ID: 1, PlayerID: 1, Number: 20, Segment: dartboard.Triple}
+	players := []int64{1, 2}
+	render := func(v service.GameView) string {
+		t.Helper()
+		var b bytes.Buffer
+		if err := dartboardView(v, progressOf(v), false, "").Render(context.Background(), &b); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	freeThrow := func(d throw.Dart) service.GameView {
+		t.Helper()
+		log := turn.Log{Entries: []throw.Dart{d}, PlayerIDs: players}
+		st, err := freethrow.PlayLog(freethrow.Settings{}, players, log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return service.GameView{Game: game.Game{Settings: game.Settings{Mode: game.ModeFreeThrow}}, State: st, Darts: log.Entries}
+	}
+	const heat = `href="data:image/png;base64,`
+
+	if !strings.Contains(render(freeThrow(positioned)), heat) {
+		t.Error("free throw with a positioned dart: no heatmap on the board")
+	}
+	if strings.Contains(render(freeThrow(byHand)), heat) {
+		t.Error("free throw with a dart entered by hand: a heatmap on the board")
+	}
+
+	log := turn.Log{Entries: []throw.Dart{positioned}, PlayerIDs: players}
+	st, err := x01.PlayLog(x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}, players, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := service.GameView{Game: game.Game{Settings: game.Settings{Mode: game.ModeX01}}, State: st, Darts: log.Entries}
+	if strings.Contains(render(v), heat) {
+		t.Error("X01 with a positioned dart: a heatmap on the board")
 	}
 }

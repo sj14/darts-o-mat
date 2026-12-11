@@ -36,6 +36,7 @@ var models = []any{
 	(*x01Row)(nil),
 	(*aroundTheClockRow)(nil),
 	(*cricketRow)(nil),
+	(*freeThrowRow)(nil),
 	(*game.Participant)(nil),
 	(*player.Player)(nil),
 	(*board.Board)(nil),

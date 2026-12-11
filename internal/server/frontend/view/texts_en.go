@@ -38,6 +38,7 @@ func (textsEN) SoundBlocked() string { return "🔈 Click for sound" }
 
 func (textsEN) AroundTheClock() string   { return "Around the Clock" }
 func (textsEN) Cricket() string          { return "Cricket" }
+func (textsEN) FreeThrow() string        { return "Free throw" }
 func (textsEN) CricketStandard() string  { return "Standard" }
 func (textsEN) CricketCutThroat() string { return "Cut-Throat" }
 func (textsEN) WithBull() string         { return " with bull" }
@@ -61,7 +62,13 @@ func (textsEN) Accepted() string      { return "accepted" }
 func (textsEN) Invited() string       { return "invited" }
 func (textsEN) Uninvite() string      { return "Withdraw" }
 func (textsEN) AbortGame() string     { return "Abort game" }
-func (textsEN) BoardInUse() string    { return "in use, the other game loses it" }
+func (textsEN) EndGame() string       { return "End" }
+func (textsEN) EndGameConfirm() string {
+	return "End free throw? Your darts stay in your heatmap."
+}
+func (textsEN) GameEnded() string   { return "Free throw ended" }
+func (textsEN) StatusEnded() string { return "ended" }
+func (textsEN) BoardInUse() string  { return "in use, the other game loses it" }
 func (textsEN) LandingLead() string {
 	return "A free, open-source darts scorer that you host yourself. Enter your throws or let cameras detect them – the score is counted for you."
 }
@@ -503,6 +510,9 @@ func (textsEN) AroundTheClockDescription() string {
 func (textsEN) CricketDescription() string {
 	return "Close 15 to 20 (or 10 to 20) and the bull with three marks each, then score on what your opponents haven't closed."
 }
+func (textsEN) FreeThrowDescription() string {
+	return "Throw wherever you like: no score, no winner. Your darts go into your heatmap."
+}
 func (textsEN) CricketVariant() string { return "Variant" }
 func (textsEN) CricketVariantHint() string {
 	return "Standard: you score on numbers your opponents haven't closed, and you win with all numbers closed if nobody has more points. Cut-Throat: the points go to your opponents instead, and you win if nobody has fewer."
@@ -654,7 +664,10 @@ func (t textsEN) BotAverage(average float64) string {
 func (t textsEN) BotHitRate(rate float64) string { return "≈ " + t.Percent(rate) + " hits" }
 func (t textsEN) BotMPR(mpr float64) string      { return "≈ " + t.Decimal(mpr) + " MPR" }
 func (textsEN) ErrNoBots() string {
-	return "Bots only play in games you set up yourselves, not in games open for strangers or in tournaments."
+	return "Bots only play in games with a winner that you set up yourselves, not in games open for strangers or in tournaments."
+}
+func (textsEN) ErrEndless() string {
+	return "Free throw has no winner: it can't be played in legs or sets, with a bull-off, open for strangers or as a tournament."
 }
 func (textsEN) ErrBotBoard() string { return "A bot throws on no board." }
 func (textsEN) BotThrows() string   { return "The bot throws" }

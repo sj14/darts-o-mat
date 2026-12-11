@@ -56,7 +56,13 @@ func (textsDE) Accepted() string      { return "zugesagt" }
 func (textsDE) Invited() string       { return "eingeladen" }
 func (textsDE) Uninvite() string      { return "Ausladen" }
 func (textsDE) AbortGame() string     { return "Spiel abbrechen" }
-func (textsDE) BoardInUse() string    { return "belegt, das andere Spiel verliert es" }
+func (textsDE) EndGame() string       { return "Beenden" }
+func (textsDE) EndGameConfirm() string {
+	return "Freies Werfen beenden? Deine Darts bleiben in deiner Heatmap."
+}
+func (textsDE) GameEnded() string   { return "Freies Werfen beendet" }
+func (textsDE) StatusEnded() string { return "beendet" }
+func (textsDE) BoardInUse() string  { return "belegt, das andere Spiel verliert es" }
 func (textsDE) LandingLead() string {
 	return "Ein freier Open-Source-Darts-Zähler, den du selbst betreibst. Gib deine Würfe ein oder lass Kameras sie erkennen – die Punkte zählt das Programm."
 }
@@ -483,6 +489,10 @@ func (textsDE) AroundTheClockDescription() string {
 func (textsDE) CricketDescription() string {
 	return "Schließe die 15 bis 20 (oder 10 bis 20) und das Bull mit je drei Marks und punkte dann auf alles, was deine Gegner noch nicht geschlossen haben."
 }
+func (textsDE) FreeThrow() string { return "Freies Werfen" }
+func (textsDE) FreeThrowDescription() string {
+	return "Wirf, wohin du willst: keine Punkte, kein Sieger. Deine Darts landen in deiner Heatmap."
+}
 func (textsDE) CricketVariant() string { return "Variante" }
 func (textsDE) CricketVariantHint() string {
 	return "Standard: Du punktest auf Zahlen, die deine Gegner noch nicht geschlossen haben, und gewinnst mit allen geschlossenen Zahlen, wenn niemand mehr Punkte hat. Cut-Throat: Die Punkte gehen stattdessen an deine Gegner, und du gewinnst, wenn niemand weniger hat."
@@ -631,7 +641,10 @@ func (t textsDE) BotAverage(average float64) string {
 func (t textsDE) BotHitRate(rate float64) string { return "≈ " + t.Percent(rate) + " Treffer" }
 func (t textsDE) BotMPR(mpr float64) string      { return "≈ " + t.Decimal(mpr) + " MPR" }
 func (textsDE) ErrNoBots() string {
-	return "Bots spielen nur in Spielen, die ihr selbst anlegt, nicht in Spielen für Fremde und nicht in Turnieren."
+	return "Bots spielen nur in Spielen mit einem Sieger, die ihr selbst anlegt, nicht in Spielen für Fremde und nicht in Turnieren."
+}
+func (textsDE) ErrEndless() string {
+	return "Freies Werfen hat keinen Sieger: Es lässt sich nicht in Legs oder Sets, mit Ausbullen, für Fremde oder als Turnier spielen."
 }
 func (textsDE) ErrBotBoard() string { return "Ein Bot wirft auf kein Board." }
 func (textsDE) BotThrows() string   { return "Der Bot wirft" }

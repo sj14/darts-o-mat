@@ -90,11 +90,13 @@ type seat struct {
 	holdsBoards bool
 	// tournament is set for a seat in a tournament or one of its matches: no bots there.
 	tournament bool
+	// endless is set for a seat in a game of an endless mode (game.Mode.Endless): no bots.
+	endless bool
 }
 
 // gameSeat is a seat in a stored game.
 func gameSeat(g game.Game) seat {
-	st := seat{lobby: g.Lobby, game: g.ID, holdsBoards: true}
+	st := seat{lobby: g.Lobby, game: g.ID, holdsBoards: true, endless: g.Mode.Endless()}
 	for _, p := range g.Participants {
 		if p.BoardID != nil {
 			st.shared = append(st.shared, *p.BoardID)

@@ -130,6 +130,9 @@ func (t Tournament) Validate() error {
 	if len(t.Participants) > MaxPlayers {
 		return fmt.Errorf("%w: %d to %d", ErrPlayerCount, MinPlayers, MaxPlayers)
 	}
+	if t.Settings.Mode.Endless() {
+		return game.ErrEndless
+	}
 	if err := game.CheckPlayers(t.PlayerIDs()); err != nil {
 		return err
 	}

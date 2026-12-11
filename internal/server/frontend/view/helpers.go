@@ -21,6 +21,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
@@ -154,6 +155,17 @@ func gameHeat(v service.GameView, playerID int64) stats.Heat {
 	return stats.NewHeat(points)
 }
 
+// boardHeat is the heatmap the board of a game without a winner (game.Mode.Endless) shows
+// instead of targets: the darts with a position of the player who is up, as gameHeat counts
+// them. False in the other modes, when nobody is up, and while there is no such dart.
+func boardHeat(v service.GameView, p progress) (stats.Heat, bool) {
+	if !v.Game.Mode.Endless() || p.CurrentPlayerID == nil {
+		return stats.Heat{}, false
+	}
+	h := gameHeat(v, *p.CurrentPlayerID)
+	return h, h.Darts > 0
+}
+
 func modeName(t Texts, g game.Settings) string {
 	switch g.Mode {
 	case game.ModeX01:
@@ -179,6 +191,8 @@ func modeName(t Texts, g game.Settings) string {
 			label += ", " + t.CricketTenToTwenty()
 		}
 		return label
+	case game.ModeFreeThrow:
+		return t.FreeThrow()
 	}
 	return string(g.Mode)
 }
@@ -240,6 +254,10 @@ func playerLines(t Texts, v service.GameView, p progress) []playerLine {
 	case cricket.State:
 		for _, ps := range st.Players {
 			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, strconv.Itoa(ps.Points), t.Points(), orDash(ps.Stats.Darts > 0, t.Decimal(ps.Stats.MPR)), t.MPR(), ps.Left})
+		}
+	case freethrow.State:
+		for _, ps := range st.Players {
+			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, strconv.Itoa(ps.Stats.Darts), t.Darts(), "", "", ps.Left})
 		}
 	}
 	first := p.CurrentPlayerID
@@ -613,25 +631,49 @@ func playerBoardName(v service.GameView, id int64) string {
 
 // leaveLabel is the text of the button to leave a game: where leaving ends the game, in a
 // game of one account alone or when too few players or only bots would be left
-// (service.GameView.LeavingEnds), it says "abort"; in a tournament it ends the tournament.
+// (service.GameView.LeavingEnds), it says "abort" ("end" in a game without a winner, which
+// nobody aborts); in a tournament it ends the tournament.
 func leaveLabel(t Texts, v service.GameView) string {
+	ends := v.OnlyMine() || v.LeavingEnds()
 	switch {
 	case v.Game.TournamentID != nil:
 		return t.LeaveTournament()
-	case v.OnlyMine() || v.LeavingEnds():
+	case ends && v.Game.Mode.Endless():
+		return t.EndGame()
+	case ends:
 		return t.AbortGame()
 	}
 	return t.LeaveGame()
 }
 
 func leaveConfirm(t Texts, v service.GameView) string {
+	ends := v.OnlyMine() || v.LeavingEnds()
 	switch {
 	case v.Game.TournamentID != nil:
 		return t.LeaveTournamentConfirm()
-	case v.OnlyMine() || v.LeavingEnds():
+	case ends && v.Game.Mode.Endless():
+		return t.EndGameConfirm()
+	case ends:
 		return t.AbortGameConfirm()
 	}
 	return t.LeaveGameConfirm()
+}
+
+// abortedText is what the page says of a game that ended without a winner: aborted, but a
+// game without a winner (game.Mode.Endless) is only ended.
+func abortedText(t Texts, g game.Game) string {
+	if g.Mode.Endless() {
+		return t.GameEnded()
+	}
+	return t.GameAborted()
+}
+
+// abortedStatus is the badge for a game that ended without a winner, like abortedText.
+func abortedStatus(t Texts, g game.Game) string {
+	if g.Mode.Endless() {
+		return t.StatusEnded()
+	}
+	return t.StatusAborted()
 }
 
 // mayEditDart reports whether the viewer may correct the dart: it is one of their
@@ -783,7 +825,7 @@ func playerAccent(v service.GameView, id int64) accent {
 // lastTurn is a player's last finished turn, shown in their tile.
 type lastTurn struct {
 	Darts  []throw.Dart
-	Value  string // what it scored, in X01 the points or "Bust", in Around the Clock the hits
+	Value  string // what it scored, in X01 the points or "Bust", in Around the Clock the hits; empty in free throw
 	Bust   bool
 	Strong bool // 100 points or more
 	Max    bool // 180
@@ -822,16 +864,24 @@ func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 			}
 			return r, true
 		}
+	case freethrow.State:
+		for _, tr := range slices.Backward(st.Turns) {
+			if tr.PlayerID != playerID || !tr.Complete {
+				continue
+			}
+			return lastTurn{Darts: tr.Darts}, true // there is no score
+		}
 	}
 	return lastTurn{}, false
 }
 
 // visitScore is the score of the visit the log's last entry finished (the third dart, a
 // bust, a checkout), shown large over the board (visitScoreView), a 180 as "180!". Not for
-// a won leg, set or game (their banners), nor in the bull-off, whose darts are in no visit.
+// a won leg, set or game (their banners), nor in the bull-off, whose darts are in no visit,
+// nor in a game without a score (game.Mode.Endless).
 func visitScore(t Texts, v service.GameView, p progress) (lastTurn, bool) {
 	// A won set has its leg winner as well.
-	if len(v.Darts) == 0 || !p.running() || p.LegWinner != nil {
+	if len(v.Darts) == 0 || !p.running() || p.LegWinner != nil || v.Game.Mode.Endless() {
 		return lastTurn{}, false
 	}
 	last := v.Darts[len(v.Darts)-1]

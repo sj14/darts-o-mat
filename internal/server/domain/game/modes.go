@@ -6,6 +6,7 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -19,15 +20,20 @@ type Rules interface {
 }
 
 // A mode is what the game package needs to know of a game mode. To add one: its package
-// with Settings, PlayLog and Aim, its constant above and an entry here, then its table in
-// the store (store/settings.go) and its filter of the open games (service.rulesFilters).
+// with Settings, PlayLog and Aim (not for an endless mode), its constant above and an entry
+// here, then its table in the store (store/settings.go) and, unless it is endless, its
+// filter of the open games (service.rulesFilters).
 type mode struct {
 	// rules returns empty rules of the mode, to be filled in.
 	rules func() Rules
 	// play replays the log of a game of this mode, r being what rules returned.
 	play func(r Rules, playerIDs []int64, log turn.Log) (State, error)
-	// aim returns the field a bot aims at with its next dart, in the state play returned.
+	// aim returns the field a bot aims at with its next dart, in the state play returned;
+	// nil for an endless mode, which has no bots.
 	aim func(r Rules, st State, playerID int64) throw.Dart
+	// endless is set for a mode without a winner, which goes on until the players leave
+	// (see Mode.Endless).
+	endless bool
 	// disciplines are the mode's disciplines besides StandardDiscipline, in the order the
 	// statistics offer them; discipline returns the one of a game with the rules r. Both
 	// are left out while every game of the mode is a standard one.
@@ -70,6 +76,20 @@ var modes = map[Mode]mode{
 			return StandardDiscipline
 		},
 	},
+	ModeFreeThrow: {
+		rules: func() Rules { return &freethrow.Settings{} },
+		play: func(r Rules, playerIDs []int64, log turn.Log) (State, error) {
+			return freethrow.PlayLog(*r.(*freethrow.Settings), playerIDs, log)
+		},
+		endless: true,
+	},
+}
+
+// Endless reports whether the mode has no winner and goes on until the players leave
+// (free throw). Such a game is never over, so it takes no legs, sets or bull-off, isn't
+// open for strangers, has no bots and isn't part of a tournament (ErrEndless).
+func (m Mode) Endless() bool {
+	return modes[m].endless
 }
 
 // NewRules returns empty rules of the mode, nil for a mode that doesn't exist. Decoding

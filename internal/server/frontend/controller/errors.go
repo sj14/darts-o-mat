@@ -70,6 +70,7 @@ func errorText(t view.Texts, err error) (string, bool) {
 		{service.ErrBoardRequired, t.ErrBoardRequired},
 		{service.ErrNoSeat, t.ErrNoSeat},
 		{service.ErrNoBots, t.ErrNoBots},
+		{game.ErrEndless, t.ErrEndless},
 		{service.ErrBotBoard, t.ErrBotBoard},
 		{game.ErrOpenWithoutTurnLimit, t.ErrOpenWithoutTurnLimit},
 		// Games.

@@ -10,6 +10,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 )
 
@@ -59,5 +60,12 @@ func TestNewGamePreselectsTheSettings(t *testing.T) {
 	want = map[string]string{"variant": "standard", "from_ten": "yes", "legs": "1", "sets": "1", "turn_seconds": "0", "format": ""}
 	if got := render(tactics); !maps.Equal(got, want) {
 		t.Errorf("cricket from ten: checked %v, want %v", got, want)
+	}
+
+	// A game without a winner has no legs, sets, bull-off or format to choose.
+	free := game.Settings{Mode: game.ModeFreeThrow, Legs: 1, Sets: 1, Rules: &freethrow.Settings{}}
+	want = map[string]string{"turn_seconds": "0"}
+	if got := render(free); !maps.Equal(got, want) {
+		t.Errorf("free throw: checked %v, want %v", got, want)
 	}
 }

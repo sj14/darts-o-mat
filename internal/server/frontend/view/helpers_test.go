@@ -13,6 +13,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/bot"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -338,5 +339,62 @@ func TestBotSpreadText(t *testing.T) {
 	}
 	if got := botSliderValue(en, game.ModeX01, 0); !strings.HasPrefix(got, "80.0 mm") {
 		t.Errorf("slider at the left end shows %q, want the weakest, 80 mm", got)
+	}
+}
+
+// Free throw has no score: a finished visit shows its darts, but no points over the board.
+func TestFreeThrowHasNoVisitScore(t *testing.T) {
+	t.Parallel()
+	players := []int64{1, 2}
+	darts := []throw.Dart{
+		{ID: 1, PlayerID: 1, Number: 20, Segment: dartboard.Triple},
+		{ID: 2, PlayerID: 1, Number: 5, Segment: dartboard.Single},
+		{ID: 3, PlayerID: 1, Number: 1, Segment: dartboard.Double},
+	}
+	st, err := freethrow.PlayLog(freethrow.Settings{}, players, turn.Log{Entries: darts, PlayerIDs: players})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := service.GameView{Game: game.Game{Settings: game.Settings{Mode: game.ModeFreeThrow}}, State: st, Darts: darts}
+	texts := textsOf(i18n.English)
+
+	if got, ok := lastTurnOf(texts, v, 1); !ok || len(got.Darts) != 3 || got.Value != "" {
+		t.Errorf("last turn = %+v, %v; want the three darts without a value", got, ok)
+	}
+	if got, ok := visitScore(texts, v, progressOf(v)); ok {
+		t.Errorf("a visit score of %+v in free throw", got)
+	}
+	lines := playerLines(texts, v, progressOf(v))
+	if len(lines) != 2 || lines[1].ID != 1 || lines[1].Value != "3" || lines[1].Stat != "" {
+		t.Errorf("player lines = %+v, want the darts thrown only, player 2 up", lines)
+	}
+}
+
+// In free throw one player may go on alone: leaving ends the game only for the last one in
+// it, also when the others left before.
+func TestFreeThrowLeaveEndsForTheLastOne(t *testing.T) {
+	t.Parallel()
+	g := game.Game{
+		Settings:     game.Settings{Mode: game.ModeFreeThrow, Legs: 1, Sets: 1, Rules: &freethrow.Settings{}},
+		Participants: []game.Participant{{PlayerID: 1}, {PlayerID: 2}},
+	}
+	view := func(entries []throw.Dart) service.GameView {
+		st, err := g.Play(entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return service.GameView{Game: g, Started: true, Mine: []int64{1}, State: st, Darts: entries}
+	}
+	texts := textsOf(i18n.English)
+
+	if got := leaveLabel(texts, view(nil)); got != texts.LeaveGame() {
+		t.Errorf("with the other player in: %q, want %q", got, texts.LeaveGame())
+	}
+	alone := view([]throw.Dart{{PlayerID: 2, Leave: true}})
+	if got := leaveLabel(texts, alone); got != texts.EndGame() {
+		t.Errorf("after the other player left: %q, want %q", got, texts.EndGame())
+	}
+	if got := leaveConfirm(texts, alone); got != texts.EndGameConfirm() {
+		t.Errorf("confirm after the other player left: %q, want %q", got, texts.EndGameConfirm())
 	}
 }

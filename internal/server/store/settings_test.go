@@ -7,6 +7,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 )
 
@@ -31,6 +32,7 @@ func TestModeSettingsTables(t *testing.T) {
 	a := create(game.Settings{Mode: game.ModeX01, Legs: base.Legs, Sets: base.Sets, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}})
 	b := create(game.Settings{Mode: game.ModeAroundTheClock, Legs: base.Legs, Sets: base.Sets, Rules: &aroundtheclock.Settings{Bull: true}})
 	c := create(game.Settings{Mode: game.ModeCricket, Legs: base.Legs, Sets: base.Sets, Rules: &cricket.Settings{Variant: cricket.VariantCutThroat, FromTen: true}})
+	d := create(game.Settings{Mode: game.ModeFreeThrow, Legs: base.Legs, Sets: base.Sets, Rules: &freethrow.Settings{}})
 	shared := create(a.Settings) // takes over a's row
 
 	for _, tt := range []struct {
@@ -43,6 +45,7 @@ func TestModeSettingsTables(t *testing.T) {
 			r, ok := g.Rules.(*cricket.Settings)
 			return ok && r.Variant == cricket.VariantCutThroat && r.FromTen && g.Discipline == game.CricketFromTen
 		}},
+		{d.ID, func(g game.Game) bool { _, ok := g.Rules.(*freethrow.Settings); return ok && g.SettingsID != 0 }},
 		{shared.ID, func(g game.Game) bool {
 			r, ok := g.Rules.(*x01.Settings)
 			return ok && r.StartScore == 501 && g.SettingsID == a.SettingsID

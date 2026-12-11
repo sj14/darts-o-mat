@@ -124,7 +124,7 @@ templ recentGames(views []service.GameView) {
 							<span class="font-display text-xl font-semibold uppercase">{ modeLabel(T(ctx), v.Game.Settings) }</span>
 							switch  {
 								case v.Game.Aborted():
-									@statusBadge(T(ctx).StatusAborted(), "bg-white/10 text-white/50")
+									@statusBadge(abortedStatus(T(ctx), v.Game), "bg-white/10 text-white/50")
 								case !v.Started:
 									@statusBadge(T(ctx).StatusWaiting(), "bg-amber-400/20 text-amber-300")
 								case progressOf(v).GameOver:
@@ -192,13 +192,16 @@ templ legsChoice(s game.Settings) {
 	</div>
 }
 
-// startChoice picks how the first player is found and the time per turn, with those of s
-// preselected. The hint about the time only shows when there is a limit.
+// startChoice picks how the first player is found (not in a game without a winner, see
+// game.Mode.Endless) and the time per turn, with those of s preselected. The hint about the
+// time only shows when there is a limit.
 templ startChoice(s game.Settings) {
 	<div class="grid gap-5 sm:grid-cols-2">
-		@fieldset(T(ctx).WhoStarts()) {
-			@checkbox("bull-off", "bull_off", "on", s.BullOff) {
-				{ T(ctx).BullOff() } <span class="text-white/40">{ T(ctx).BullOffOptionHint() }</span>
+		if !s.Mode.Endless() {
+			@fieldset(T(ctx).WhoStarts()) {
+				@checkbox("bull-off", "bull_off", "on", s.BullOff) {
+					{ T(ctx).BullOff() } <span class="text-white/40">{ T(ctx).BullOffOptionHint() }</span>
+				}
 			}
 		}
 		<div class="group/turn">
@@ -216,8 +219,10 @@ templ startChoice(s game.Settings) {
 }
 
 // moreOptions folds away what most games leave as it is: the format, who starts, the time
-// per turn, the first player and strangers. The fields stay in the form when it is closed.
-// It is open when a preselected value isn't the default, so nothing chosen is hidden.
+// per turn, the first player and strangers (the format, who starts and strangers aren't
+// there for a game without a winner, see game.Mode.Endless). The fields stay in the form
+// when it is closed. It is open when a preselected value isn't the default, so nothing
+// chosen is hidden.
 templ moreOptions(m HomeModel) {
 	<details class="group/more" open?={ m.Settings.BullOff || m.Settings.TurnSeconds != 0 }>
 		<summary class="cursor-pointer list-none text-sm font-semibold uppercase tracking-widest text-white/50 hover:text-white/80 [&::-webkit-details-marker]:hidden">
@@ -225,7 +230,9 @@ templ moreOptions(m HomeModel) {
 			<span class="hidden group-open/more:inline">▾ { T(ctx).MoreOptions() }</span>
 		</summary>
 		<div class="mt-5 flex flex-col gap-5">
-			@formatChoice()
+			if !m.Mode.Endless() {
+				@formatChoice()
+			}
 			@startChoice(m.Settings)
 			@participants(m)
 		</div>
@@ -235,7 +242,9 @@ templ moreOptions(m HomeModel) {
 // commonOptions are the options every mode has, below the mode's rules, and the button that
 // starts the game.
 templ commonOptions(m HomeModel, modeName string) {
-	@legsChoice(m.Settings)
+	if !m.Mode.Endless() {
+		@legsChoice(m.Settings)
+	}
 	@boardChoice(m)
 	@moreOptions(m)
 	<div>
@@ -245,7 +254,8 @@ templ commonOptions(m HomeModel, modeName string) {
 
 // participants lets the user open the game for strangers and pick the player it begins
 // with (their own, or a guest while they play elsewhere); the other players are added and
-// invited in the lobby. The details about strangers only show once the game is open to them.
+// invited in the lobby. The details about strangers only show once the game is open to them;
+// a game without a winner can't be (game.Mode.Endless).
 templ participants(m HomeModel) {
 	if len(m.Players) > 1 {
 		@fieldset(T(ctx).Players()) {
@@ -257,26 +267,28 @@ templ participants(m HomeModel) {
 			<p class={ hintClass }>{ T(ctx).FirstPlayerHint() }</p>
 		}
 	}
-	<div class="group/open">
-		@fieldset(T(ctx).Strangers()) {
-			@checkbox("open", "open", "on", false) {
-				{ T(ctx).AllowStrangers() }
-			}
-			<div class="hidden group-has-[#open:checked]/open:block">
-				<label class="mt-2 flex flex-wrap items-center gap-3 px-2 text-sm text-white/70">
-					{ T(ctx).StrangerSeats() }
-					<input type="number" name="seats" min="2" max="32" value="2" class={ inputClass, "w-24!" }/>
-				</label>
-				<div class="mt-2">
-					@checkbox("board-only", "board_only", "on", false) {
-						{ T(ctx).BoardOnlyOption() }
-					}
+	if !m.Mode.Endless() {
+		<div class="group/open">
+			@fieldset(T(ctx).Strangers()) {
+				@checkbox("open", "open", "on", false) {
+					{ T(ctx).AllowStrangers() }
+				}
+				<div class="hidden group-has-[#open:checked]/open:block">
+					<label class="mt-2 flex flex-wrap items-center gap-3 px-2 text-sm text-white/70">
+						{ T(ctx).StrangerSeats() }
+						<input type="number" name="seats" min="2" max="32" value="2" class={ inputClass, "w-24!" }/>
+					</label>
+					<div class="mt-2">
+						@checkbox("board-only", "board_only", "on", false) {
+							{ T(ctx).BoardOnlyOption() }
+						}
+					</div>
+					<p class={ hintClass }>{ T(ctx).StrangersHint() }</p>
+					<p class={ hintClass }>{ T(ctx).BoardOnlyHint() }</p>
 				</div>
-				<p class={ hintClass }>{ T(ctx).StrangersHint() }</p>
-				<p class={ hintClass }>{ T(ctx).BoardOnlyHint() }</p>
-			</div>
-		}
-	</div>
+			}
+		</div>
+	}
 }
 
 // boardChoice picks the board the first player throws on. It stays outside moreOptions:
@@ -305,6 +317,7 @@ templ newGame(m HomeModel) {
 				@modeTile(game.ModeX01, m.Mode, "X01", T(ctx).X01Description(), "501")
 				@modeTile(game.ModeAroundTheClock, m.Mode, T(ctx).AroundTheClock(), T(ctx).AroundTheClockDescription(), "1→20")
 				@modeTile(game.ModeCricket, m.Mode, T(ctx).Cricket(), T(ctx).CricketDescription(), T(ctx).CricketFifteenToTwenty())
+				@modeTile(game.ModeFreeThrow, m.Mode, T(ctx).FreeThrow(), T(ctx).FreeThrowDescription(), "∞")
 			</div>
 			switch m.Mode {
 				case game.ModeX01:
@@ -367,6 +380,11 @@ templ newGame(m HomeModel) {
 							}
 						</div>
 						@commonOptions(m, T(ctx).Cricket())
+					</form>
+				case game.ModeFreeThrow:
+					<form method="post" action="/games" class="flex flex-col gap-5">
+						<input type="hidden" name="mode" value="free_throw"/>
+						@commonOptions(m, T(ctx).FreeThrow())
 					</form>
 				default:
 					<p class="text-white/50">{ T(ctx).ChooseMode() }</p>

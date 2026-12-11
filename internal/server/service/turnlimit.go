@@ -154,8 +154,8 @@ func (s *Service) retryTurn(gameID int64) {
 
 // endTurn is what happens when the time for a turn is up: the turn is skipped, and after
 // MaxSkips skipped turns in a row the player leaves the game (the game is aborted if
-// that would leave fewer than two players, or only bots; a tournament ends for everyone,
-// like when a player leaves it). While bulling off the player is out of the bull-off
+// that would leave too few players (turn.Log.MinPlayers), or only bots; a tournament ends
+// for everyone, like when a player leaves it). While bulling off the player is out of the bull-off
 // (turn.Turn.Skip); while the turn waits for the takeout the darts are taken out instead.
 // The caller holds the lock (s.lock).
 func (s *Service) endTurn(ctx context.Context, g game.Game, v GameView) error {
@@ -190,8 +190,8 @@ func (s *Service) endTurn(ctx context.Context, g game.Game, v GameView) error {
 }
 
 // tooFewLeft replays the log of a game in which players leave (its last entries) and reports
-// whether the game is to be aborted instead: fewer than two players would be left
-// (turn.ErrTooFewLeft), or only bots (onlyBotsLeft).
+// whether the game is to be aborted instead: too few players would be left
+// (turn.ErrTooFewLeft, see turn.Log.MinPlayers), or only bots (onlyBotsLeft).
 func tooFewLeft(g game.Game, entries []throw.Dart) (abort bool, err error) {
 	st, err := g.Play(entries)
 	if errors.Is(err, turn.ErrTooFewLeft) {

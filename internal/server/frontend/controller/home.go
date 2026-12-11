@@ -10,6 +10,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
@@ -187,6 +188,8 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 			return g, fmt.Errorf("%w: %w", service.ErrInvalid, err)
 		}
 		g.Rules = &cricket.Settings{Variant: variant, FromTen: r.FormValue("from_ten") != ""}
+	case game.ModeFreeThrow:
+		g.Rules = &freethrow.Settings{}
 	}
 	return g, nil
 }

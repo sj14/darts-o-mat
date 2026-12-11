@@ -19,8 +19,8 @@ import (
 
 var (
 	// ErrNoBots means a bot can't take the seat: bots only play in games that aren't open
-	// for strangers, and not in tournaments.
-	ErrNoBots = fmt.Errorf("%w: bots only play in games that aren't open for strangers", ErrInvalid)
+	// for strangers, and not in tournaments or games without a winner (game.Mode.Endless).
+	ErrNoBots = fmt.Errorf("%w: bots only play in games with a winner that aren't open for strangers", ErrInvalid)
 	// ErrBotBoard means a bot was to be put on a board: it throws on none.
 	ErrBotBoard = fmt.Errorf("%w: a bot throws on no board", ErrInvalid)
 	// ErrBotSpread means the spread of a bot is outside bot.MinSpreadUM to bot.MaxSpreadUM.
@@ -50,7 +50,7 @@ func (s *Service) AddBot(ctx context.Context, acc account.Account, gameID int64,
 	if l.humans(pt.mine) == 0 {
 		return ErrForbidden // a bot plays only next to a player of its account
 	}
-	if l.Open() {
+	if l.Open() || l.endless {
 		return ErrNoBots
 	}
 	if bot.CheckSpread(spreadUM) != nil {
@@ -109,9 +109,9 @@ func (s *Service) freeBot(ctx context.Context, acc account.Account, taken []int6
 	return b.ID, err
 }
 
-// checkBotSeats checks where bots sit: only in a game that isn't open for strangers and
-// isn't part of a tournament (ErrNoBots), on no board (ErrBotBoard), with a spread
-// (ErrBotSpread); and that only a bot has a spread.
+// checkBotSeats checks where bots sit: only in a game that isn't open for strangers, isn't
+// part of a tournament and isn't of an endless mode (ErrNoBots), on no board (ErrBotBoard),
+// with a spread (ErrBotSpread); and that only a bot has a spread.
 func (s *Service) checkBotSeats(ctx context.Context, st seat, seats []game.Participant) error {
 	players, err := s.store.GetPlayers(ctx, playerIDs(seats))
 	if err != nil {
@@ -123,7 +123,7 @@ func (s *Service) checkBotSeats(ctx context.Context, st seat, seats []game.Parti
 		case !isBot && p.BotSpreadUM != 0:
 			return fmt.Errorf("%w: only a bot has a spread", ErrInvalid)
 		case !isBot:
-		case st.tournament || st.lobby.Open():
+		case st.tournament || st.endless || st.lobby.Open():
 			return ErrNoBots
 		case p.BoardID != nil:
 			return ErrBotBoard

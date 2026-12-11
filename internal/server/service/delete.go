@@ -95,7 +95,7 @@ func (s *Service) unfinished(ctx context.Context, acc account.Account) ([]GameVi
 // friendships, boards and guests are gone, and the player of the account and its guests
 // are shown as "deleted player" in the games that stay as they were. Running games and
 // tournaments are dealt with first: the account leaves them with all its players (the
-// others play on, or the game is aborted if fewer than two players would be left; a
+// others play on, or the game is aborted if too few players would be left (turn.Log.MinPlayers); a
 // tournament ends), and open invitations are declined. The last admin can't delete their
 // account (account.ErrLastAdmin).
 func (s *Service) DeleteAccount(ctx context.Context, acc account.Account, password string) error {

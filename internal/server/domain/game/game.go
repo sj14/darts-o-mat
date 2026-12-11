@@ -34,7 +34,12 @@ const (
 	ModeX01            Mode = "x01"
 	ModeAroundTheClock Mode = "around_the_clock"
 	ModeCricket        Mode = "cricket"
+	ModeFreeThrow      Mode = "free_throw"
 )
+
+// ErrEndless means the settings don't fit an endless mode (Mode.Endless): it can't be open
+// for strangers, played in legs or sets, with a bull-off, or as a tournament.
+var ErrEndless = errors.New("a game without a winner can't be open for strangers, played in legs or sets, with a bull-off or as a tournament")
 
 // Discipline names the settings of a mode whose figures can't be compared with those of
 // its usual games (StandardDiscipline), e.g. the marks per round of a cricket with more
@@ -93,6 +98,9 @@ func (s Settings) Validate() error {
 	if s.Sets < 1 || s.Sets > MaxSets {
 		return fmt.Errorf("sets must be between 1 and %d", MaxSets)
 	}
+	if s.Mode.Endless() && (s.Legs != 1 || s.Sets != 1 || s.BullOff) {
+		return ErrEndless
+	}
 	if s.TurnSeconds != 0 && (s.TurnSeconds < MinTurnSeconds || s.TurnSeconds > MaxTurnSeconds) {
 		return fmt.Errorf("the time for a turn must be between %d and %d seconds, or 0 for no limit", MinTurnSeconds, MaxTurnSeconds)
 	}
@@ -143,6 +151,8 @@ func (l Lobby) Validate(s Settings, players, min, max int) error {
 		return errors.New("seats must not be negative")
 	case l.BoardOnly && !l.Open():
 		return errors.New("only players with a board can be asked for in a game open for strangers")
+	case l.Open() && s.Mode.Endless():
+		return ErrEndless
 	case !l.Open():
 		return nil
 	case l.Seats < min || l.Seats > max:
@@ -352,8 +362,8 @@ func (g Game) WaitsForTakeout() bool {
 	return slices.ContainsFunc(g.Participants, func(p Participant) bool { return p.BoardID != nil })
 }
 
-// State is a replayed game's state, of its mode's type: x01.State, aroundtheclock.State or
-// cricket.State. The part all modes share is its turn.State.
+// State is a replayed game's state, of its mode's type: x01.State, aroundtheclock.State,
+// cricket.State or freethrow.State. The part all modes share is its turn.State.
 type State interface {
 	Common() turn.State
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/uptrace/bun"
 )
@@ -92,6 +93,29 @@ var modeTables = map[game.Mode]modeTable{
 			return nil
 		},
 	},
+	game.ModeFreeThrow: {
+		table: "game_settings_free_throw",
+		save: func(ctx context.Context, db bun.IDB, s *game.Settings) (int64, error) {
+			// A row of nothing but its id: Bun's insert of a model leaves out the id and then
+			// has no column to insert.
+			var id int64
+			err := db.NewRaw(`INSERT INTO "game_settings_free_throw" DEFAULT VALUES RETURNING "id"`).Scan(ctx, &id)
+			return id, err
+		},
+		load: func(ctx context.Context, db bun.IDB, by map[int64][]*game.Settings) error {
+			var rows []freeThrowRow
+			if err := selectRows(ctx, db, &rows, by); err != nil {
+				return err
+			}
+			for _, r := range rows {
+				for _, s := range by[r.ID] {
+					settings := r.Settings
+					s.Rules = &settings
+				}
+			}
+			return nil
+		},
+	},
 }
 
 // The rows: the mode's own settings with an id.
@@ -114,6 +138,13 @@ type cricketRow struct {
 
 	ID int64 `bun:",pk,autoincrement"`
 	cricket.Settings
+}
+
+type freeThrowRow struct {
+	bun.BaseModel `bun:"table:game_settings_free_throw"`
+
+	ID int64 `bun:",pk,autoincrement"`
+	freethrow.Settings
 }
 
 // selectRows loads the rows with the ids of by.

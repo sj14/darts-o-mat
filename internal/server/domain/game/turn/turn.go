@@ -20,6 +20,7 @@
 package turn
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -37,14 +38,16 @@ var (
 	// e.g. after a correction that changed whose turn it is.
 	ErrWrongThrower = errors.New("the dart was thrown by another player than the one who is up")
 	// ErrCantLeave means a player can't leave the game: they aren't in it (anymore), or
-	// that would leave fewer than two players.
+	// that would leave too few players (Log.MinPlayers).
 	ErrCantLeave = errors.New("the player can't leave the game now")
-	// ErrTooFewLeft means leaving would leave fewer than MinPlayers in the game: it ends
-	// instead, which is up to the caller (the service aborts it). It wraps ErrCantLeave.
-	ErrTooFewLeft = fmt.Errorf("%w: it would leave fewer than %d players", ErrCantLeave, MinPlayers)
+	// ErrTooFewLeft means leaving would leave fewer players in the game than it needs
+	// (Log.MinPlayers): it ends instead, which is up to the caller (the service aborts it).
+	// It wraps ErrCantLeave.
+	ErrTooFewLeft = fmt.Errorf("%w: it would leave too few players", ErrCantLeave)
 )
 
-// MinPlayers is how many players a game needs to go on after players left it.
+// MinPlayers is how many players a game needs to go on after players left it, unless its
+// Log says otherwise.
 const MinPlayers = 2
 
 // Log is what happened in a game, the input to replay it.
@@ -67,6 +70,9 @@ type Log struct {
 	// off ended in a tie (e.g. both hit the bull, entered by hand), nil if they didn't
 	// decide. It takes the place of throwing again.
 	BullOffCloser *int
+	// MinPlayers is how many players have to stay for the game to go on when others leave;
+	// 0 counts as the package's MinPlayers. A game that anyone may play alone sets 1.
+	MinPlayers int
 }
 
 // Turn returns the order of play for the log's settings.
@@ -74,6 +80,7 @@ func (l Log) Turn(players int) *Turn {
 	t := &Turn{
 		Round: 1, Set: 1, Leg: 1,
 		Records: make([]Record, players), legDarts: make([]int, players), legs: max(l.Legs, 1), sets: max(l.Sets, 1), waitForTakeout: l.WaitForTakeout,
+		minPlayers: cmp.Or(l.MinPlayers, MinPlayers),
 	}
 	if l.BullOff && players > 1 {
 		t.bull = newBullOff(players, l.BullOffCloser)
@@ -205,6 +212,7 @@ type Turn struct {
 	starter        int   // the player who began the current leg
 	setStarter     int   // the player who began the current set
 	waitForTakeout bool
+	minPlayers     int // players who have to stay when others leave, see Log.MinPlayers
 	waiting        afterTakeout
 	over           bool
 	legWinner      *int     // who won a leg with the last dart, while the game goes on
@@ -345,7 +353,7 @@ func (t *Turn) nextActive(i int) int {
 // count); while the turn waits for the takeout, the next step moves on from them; while
 // bulling off they are out of it (see bullOff.out). If that makes another player the
 // winner of the leg (OnLeave), they win it. It is refused after the game is over
-// and when fewer than MinPlayers would be left (ErrTooFewLeft: the game ends then, which
+// and when fewer than Log.MinPlayers would be left (ErrTooFewLeft: the game ends then, which
 // is up to the caller). This is the one place of the rule: the service tries the leaving
 // and aborts the game on ErrTooFewLeft.
 func (t *Turn) Leave(i int) error {
@@ -360,7 +368,7 @@ func (t *Turn) Leave(i int) error {
 		return fmt.Errorf("%w: not a player of the game", ErrCantLeave)
 	case t.over:
 		return ErrGameOver
-	case staying < MinPlayers:
+	case staying < t.minPlayers:
 		return ErrTooFewLeft
 	}
 	t.Records[i].Left = true

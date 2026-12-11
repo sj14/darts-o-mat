@@ -25,7 +25,8 @@ templ Stats(user string, summaries []stats.Summary, filter stats.Filter) {
 							<span class="ml-3 font-sans text-base font-normal normal-case text-white/60" title={ T(ctx).RatingsReceived() }>👍 { strconv.Itoa(s.Reputation.Up) } · 👎 { strconv.Itoa(s.Reputation.Down) }</span>
 						}
 					</h2>
-					if !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
+					// A game without a winner has no finished games and no figures, only its heatmap.
+					if !filter.Mode.Endless() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
 						<p class="text-white/50">{ T(ctx).NoFinishedGames() }</p>
 					}
 					<div class="grid gap-6 md:grid-cols-2">
@@ -148,7 +149,7 @@ templ heatmap(h stats.Heat) {
 							<path d={ f.Path } fill={ f.Fill } stroke={ boardWire } stroke-width="0.8"></path>
 						}
 					</g>
-					<image href={ heatImage(h) } x={ heatPos } y={ heatPos } width={ heatSize } height={ heatSize } preserveAspectRatio="none"></image>
+					@heatLayer(h)
 					for _, n := range boardNumbers {
 						<text x={ n.X } y={ n.Y } fill="#e9dcc0" fill-opacity="0.7" font-size="24" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="800" text-anchor="middle" dominant-baseline="central">{ n.Text }</text>
 					}
@@ -159,6 +160,12 @@ templ heatmap(h stats.Heat) {
 	</div>
 }
 
+// heatLayer is the heatmap's image in the board's drawing, as the statistics page and the
+// game page of a game without a winner lay it over the board. It takes no clicks.
+templ heatLayer(h stats.Heat) {
+	<image href={ heatImage(h) } x={ heatPos } y={ heatPos } width={ heatSize } height={ heatSize } preserveAspectRatio="none" pointer-events="none"></image>
+}
+
 // modeFilter narrows the statistics and the heatmaps down to the games of one mode, in
 // its standard discipline.
 templ modeFilter(f stats.Filter) {
@@ -167,6 +174,7 @@ templ modeFilter(f stats.Filter) {
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeX01, Opponents: f.Opponents}), f.Mode == game.ModeX01, "X01")
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeAroundTheClock, Opponents: f.Opponents}), f.Mode == game.ModeAroundTheClock, T(ctx).AroundTheClock())
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeCricket, Opponents: f.Opponents}), f.Mode == game.ModeCricket, T(ctx).Cricket())
+		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeFreeThrow, Opponents: f.Opponents}), f.Mode == game.ModeFreeThrow, T(ctx).FreeThrow())
 	</nav>
 }
 

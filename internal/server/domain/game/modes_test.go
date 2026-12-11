@@ -2,11 +2,13 @@ package game
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 )
 
@@ -94,5 +96,38 @@ func TestCricketRulesJSON(t *testing.T) {
 	}
 	if err := (Settings{Mode: ModeCricket, Legs: 1, Sets: 1, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}).Validate(); err == nil {
 		t.Error("cricket with the rules of X01 is valid")
+	}
+}
+
+// An endless mode has no legs, sets or bull-off and isn't open for strangers; a game of one
+// player is fine, and so is a time per turn.
+func TestEndlessModeSettings(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Mode: ModeFreeThrow, Legs: 1, Sets: 1, Rules: &freethrow.Settings{}}
+	g := Game{Settings: settings, Participants: []Participant{{PlayerID: 1}}}
+	if err := g.Validate(); err != nil {
+		t.Fatalf("free throw alone: %v", err)
+	}
+	g.TurnSeconds = 30
+	if err := g.Validate(); err != nil {
+		t.Errorf("free throw with a time per turn: %v", err)
+	}
+	for name, change := range map[string]func(*Game){
+		"legs":       func(g *Game) { g.Legs = 3 },
+		"sets":       func(g *Game) { g.Sets = 2 },
+		"bull-off":   func(g *Game) { g.BullOff = true },
+		"open":       func(g *Game) { g.Lobby = Lobby{Seats: 2} },
+		"board only": func(g *Game) { g.Lobby = Lobby{Seats: 2, BoardOnly: true} },
+	} {
+		g := Game{Settings: settings, Participants: []Participant{{PlayerID: 1}}}
+		g.TurnSeconds = 30
+		change(&g)
+		if err := g.Validate(); !errors.Is(err, ErrEndless) {
+			t.Errorf("free throw with %s: %v, want ErrEndless", name, err)
+		}
+	}
+	legsInX01 := Settings{Mode: ModeX01, Legs: 3, Sets: 1, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}
+	if err := legsInX01.Validate(); err != nil {
+		t.Errorf("legs in X01: %v", err)
 	}
 }
