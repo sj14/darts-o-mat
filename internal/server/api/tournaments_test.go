@@ -103,11 +103,21 @@ func TestTournamentAPI(t *testing.T) {
 	carla := newClient(t, h, "carla")
 	carla.expect(http.StatusNotFound, "GET", path, ``)
 
-	// Leaving ends the running tournament for everyone.
+	// Ben leaves: the others play on, his matches go to them without a game.
 	left := ben.expect(http.StatusOK, "POST", path+"/leave", ``)
-	if left["tournament"].(map[string]any)["aborted_at"] == nil {
+	if left["tournament"].(map[string]any)["aborted_at"] != nil || left["has_left"] != true {
 		t.Errorf("after leaving: %v", left)
 	}
+	walkovers := 0
+	for _, m := range left["state"].(map[string]any)["matches"].([]any) {
+		if r, ok := m.(map[string]any)["result"].(map[string]any); ok && r["walkover"] == true {
+			walkovers++
+		}
+	}
+	if walkovers != 2 {
+		t.Errorf("%d walkovers after ben left, want his 2 matches", walkovers)
+	}
+	ben.expect(http.StatusBadRequest, "POST", path+"/leave", ``)
 }
 
 func itoa(n int64) string {

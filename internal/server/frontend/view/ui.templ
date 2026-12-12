@@ -45,6 +45,14 @@ templ alert(a Alert) {
 				{ " " }
 				<a href={ templ.URL(tournamentURL(a.Tournament, "")) } class={ linkClass }>🏆 { T(ctx).ToTournament() }</a>
 			}
+			if a.Retry != nil {
+				<form method="post" action={ templ.URL(a.Retry.Action) } class="mt-3" data-confirm={ a.Retry.Confirm } onsubmit="return confirm(this.dataset.confirm)">
+					for _, f := range a.retryFields() {
+						<input type="hidden" name={ f.name } value={ f.value }/>
+					}
+					<button type="submit" class={ btnDanger, btnSmall }>{ T(ctx).LeaveAndRetry() }</button>
+				</form>
+			}
 		</div>
 	}
 }

@@ -13,6 +13,9 @@ import (
 // have one in another: a person plays one at a time.
 type PlayerBusyError struct {
 	Player string
+	// Mine is set if the player is the account's (its own or a guest): it can leave the
+	// game or tournament for them (LeaveGame, LeaveTournament).
+	Mine bool
 	// GameID or TournamentID is where the player has their seat, 0 if the account takes no
 	// part in it (it stays hidden).
 	GameID       int64
@@ -47,7 +50,8 @@ func (s *Service) checkPlayersFree(ctx context.Context, acc account.Account, pla
 			if v.Finished() || v.Common().Records[id].Left {
 				continue
 			}
-			busy := PlayerBusyError{Player: playerName(v.Players, id)}
+			p := playerOf(v.Players, id)
+			busy := PlayerBusyError{Player: p.Name, Mine: acc.Controls(p)}
 			if _, err := participationOf(acc, v.Players, v.Pending, false); err == nil {
 				busy.GameID = g.ID
 			}
@@ -68,7 +72,8 @@ func (s *Service) checkPlayersFree(ctx context.Context, acc account.Account, pla
 			if v.Finished() {
 				continue
 			}
-			busy := PlayerBusyError{Player: playerName(v.Players, id)}
+			p := playerOf(v.Players, id)
+			busy := PlayerBusyError{Player: p.Name, Mine: acc.Controls(p)}
 			if _, err := participationOf(acc, v.Players, v.Pending, false); err == nil {
 				busy.TournamentID = t.ID
 			}
@@ -78,10 +83,10 @@ func (s *Service) checkPlayersFree(ctx context.Context, acc account.Account, pla
 	return nil
 }
 
-// playerName is the name of the player among the players.
-func playerName(players []player.Player, id int64) string {
+// playerOf is the player with the ID among the players.
+func playerOf(players []player.Player, id int64) player.Player {
 	if i := slices.IndexFunc(players, func(p player.Player) bool { return p.ID == id }); i >= 0 {
-		return players[i].Name
+		return players[i]
 	}
-	return ""
+	return player.Player{}
 }

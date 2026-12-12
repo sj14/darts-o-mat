@@ -443,7 +443,7 @@ func TestFreeThrowLeaveEndsForTheLastOne(t *testing.T) {
 	if got := leaveLabel(texts, alone); got != texts.EndGame() {
 		t.Errorf("after the other player left: %q, want %q", got, texts.EndGame())
 	}
-	if got := leaveConfirm(texts, alone); got != texts.EndGameConfirm() {
+	if got := LeaveConfirm(texts, alone); got != texts.EndGameConfirm() {
 		t.Errorf("confirm after the other player left: %q, want %q", got, texts.EndGameConfirm())
 	}
 }

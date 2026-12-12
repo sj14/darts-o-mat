@@ -729,9 +729,14 @@ func (textsEN) InvitedToTournament() string {
 func (textsEN) WinsTournament(name string) string { return "🏆 " + name + " wins the tournament!" }
 func (textsEN) LeaveTournament() string           { return "Leave tournament" }
 func (textsEN) LeaveTournamentConfirm() string {
-	return "Really leave the tournament? It ends for everyone; finished games stay."
+	return "Really leave the tournament? The others play on without you, and the matches you haven't played go to your opponents."
 }
-func (textsEN) Bracket() string { return "Bracket" }
+func (textsEN) YouLeftTournament() string {
+	return "You left this tournament. You can still look at it."
+}
+func (textsEN) Walkover() string      { return "walkover" }
+func (textsEN) LeaveAndRetry() string { return "Leave it and create the new one" }
+func (textsEN) Bracket() string       { return "Bracket" }
 func (t textsEN) RoundName(rounds, round int) string {
 	switch rounds - round {
 	case 0:

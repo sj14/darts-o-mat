@@ -101,7 +101,7 @@ func (c *Controller) startMatch(w http.ResponseWriter, r *http.Request) {
 }
 
 // leaveTournament lets the account leave the tournament with all its players: in the
-// lobby they are removed, once it is running it ends for everyone.
+// lobby they are removed, once it is running the others play on without them.
 func (c *Controller) leaveTournament(w http.ResponseWriter, r *http.Request) {
 	id, ok := urlID(w, r, "id")
 	if !ok {

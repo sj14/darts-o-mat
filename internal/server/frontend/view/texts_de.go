@@ -704,9 +704,14 @@ func (textsDE) InvitedToTournament() string {
 func (textsDE) WinsTournament(name string) string { return "🏆 " + name + " gewinnt das Turnier!" }
 func (textsDE) LeaveTournament() string           { return "Turnier verlassen" }
 func (textsDE) LeaveTournamentConfirm() string {
-	return "Das Turnier wirklich verlassen? Es endet dann für alle, beendete Spiele bleiben erhalten."
+	return "Das Turnier wirklich verlassen? Die anderen spielen ohne dich weiter, und deine noch nicht gespielten Spiele gehen kampflos an deine Gegner."
 }
-func (textsDE) Bracket() string { return "Turnierbaum" }
+func (textsDE) YouLeftTournament() string {
+	return "Du hast dieses Turnier verlassen. Du kannst es dir weiter ansehen."
+}
+func (textsDE) Walkover() string      { return "kampflos" }
+func (textsDE) LeaveAndRetry() string { return "Verlassen und das neue erstellen" }
+func (textsDE) Bracket() string       { return "Turnierbaum" }
 func (t textsDE) RoundName(rounds, round int) string {
 	switch rounds - round {
 	case 0:

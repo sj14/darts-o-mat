@@ -34,8 +34,9 @@ const (
 )
 
 // Participant is a player of a tournament, like game.Participant of a game: the place in
-// the order of the draw (the seeds of the bracket), whether the player accepted, and the
-// board they throw on in the matches they play.
+// the order of the draw (the seeds of the bracket), whether the player accepted, the
+// board they throw on in the matches they play, and whether they left the running
+// tournament.
 type Participant struct {
 	bun.BaseModel `bun:"table:tournament_players"`
 
@@ -44,7 +45,11 @@ type Participant struct {
 	Position     int                   `bun:"place,notnull" json:"position"`
 	Status       game.InvitationStatus `bun:",notnull" json:"status"`
 	BoardID      *int64                `json:"board_id,omitempty"`
-	CreatedAt    time.Time             `bun:",nullzero,notnull,default:current_timestamp" json:"-"`
+	// LeftAt is when the player left the running tournament: the others play on, and the
+	// matches of the player that weren't decided yet go to their opponents without a game
+	// (Result.Walkover). Nil while the player is in it.
+	LeftAt    *time.Time `bun:",nullzero" json:"left_at,omitempty"`
+	CreatedAt time.Time  `bun:",nullzero,notnull,default:current_timestamp" json:"-"`
 }
 
 // Tournament holds what is needed to compute its state: the format, the settings of
@@ -62,7 +67,8 @@ type Tournament struct {
 	// own and filled in when the tournament is loaded.
 	Participants []Participant `bun:"-" json:"participants"`
 	CreatedAt    time.Time     `bun:",nullzero,notnull,default:current_timestamp" json:"created_at"`
-	// AbortedAt is set when the tournament ended without a winner, because a player left it.
+	// AbortedAt is set when the tournament ended without a winner: everyone who could still
+	// win it left (State.Abandoned).
 	AbortedAt *time.Time `bun:",nullzero" json:"aborted_at,omitempty"`
 	// StartedAt is when the tournament started: a player started it in the lobby, or the
 	// last seat of an open one was taken. The order of the players is drawn then. Nil while
@@ -80,6 +86,17 @@ func (t Tournament) PlayerIDs() []int64 {
 		ids[i] = p.PlayerID
 	}
 	return ids
+}
+
+// Left returns the players who left the running tournament (Participant.LeftAt).
+func (t Tournament) Left() map[int64]bool {
+	left := map[int64]bool{}
+	for _, p := range t.Participants {
+		if p.LeftAt != nil {
+			left[p.PlayerID] = true
+		}
+	}
+	return left
 }
 
 // Participant returns the participant with the player ID.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/sj14/darts-o-mat/internal/server/auth"
@@ -11,6 +12,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
@@ -97,6 +99,9 @@ func (c *Controller) createGame(w http.ResponseWriter, r *http.Request) {
 	}
 	playerID, _ := strconv.ParseInt(r.FormValue("player_id"), 10, 64) // empty: the own player
 	format := tournament.Format(r.FormValue("format"))
+	if err == nil {
+		err = c.leaveFirst(r)
+	}
 	switch {
 	case err != nil:
 	case format != "":
@@ -123,7 +128,58 @@ func (c *Controller) createGame(w http.ResponseWriter, r *http.Request) {
 	if text, ok := errorText(texts, err); ok {
 		msg = text
 	}
-	c.renderHome(w, r, http.StatusBadRequest, game.Mode(r.FormValue("mode")), alertOf(err, msg))
+	c.renderHome(w, r, http.StatusBadRequest, game.Mode(r.FormValue("mode")), c.offerRetry(r, err, alertOf(err, msg)))
+}
+
+// leaveFirst leaves the game or tournament that the form asks to leave first (leave_game,
+// leave_tournament: the button of view.Retry). If that fails because of the game itself
+// (it ended or was left meanwhile, …), the form goes on: what still keeps the player from
+// the new seat, its own check tells.
+func (c *Controller) leaveFirst(r *http.Request) error {
+	ctx, acc := r.Context(), auth.Account(r.Context())
+	var err error
+	if id, ok := formID(r, "leave_game"); ok {
+		_, err = c.svc.LeaveGame(ctx, acc, id)
+	} else if id, ok := formID(r, "leave_tournament"); ok {
+		_, err = c.svc.LeaveTournament(ctx, acc, id)
+	}
+	gameErrors := []error{service.ErrInvalid, service.ErrNotFound, service.ErrForbidden, service.ErrAborted, turn.ErrGameOver, turn.ErrCantLeave}
+	if slices.ContainsFunc(gameErrors, func(target error) bool { return errors.Is(err, target) }) {
+		return nil
+	}
+	return err
+}
+
+// formID is the ID in the form's field, false without one.
+func formID(r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.FormValue(name), 10, 64)
+	return id, err == nil
+}
+
+// offerRetry adds to the alert of a service.PlayerBusyError of the account's own player or
+// guest the offer to leave where they are and send the form again (view.Retry), asking
+// the same as the button to leave there.
+func (c *Controller) offerRetry(r *http.Request, err error, a view.Alert) view.Alert {
+	busy, ok := errors.AsType[service.PlayerBusyError](err)
+	if !ok || !busy.Mine {
+		return a
+	}
+	texts := view.T(r.Context())
+	retry := view.Retry{Action: r.URL.Path, Form: r.PostForm}
+	switch {
+	case busy.GameID != 0:
+		v, err := c.svc.Game(r.Context(), auth.Account(r.Context()), busy.GameID)
+		if err != nil {
+			return a
+		}
+		retry.Confirm = view.LeaveConfirm(texts, v)
+	case busy.TournamentID != 0:
+		retry.Confirm = texts.LeaveTournamentConfirm()
+	default:
+		return a
+	}
+	a.Retry = &retry
+	return a
 }
 
 // gameFromForm reads the settings of the new game from the form.

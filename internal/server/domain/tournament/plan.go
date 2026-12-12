@@ -19,6 +19,9 @@ type Result struct {
 	WinnerID    int64 `json:"winner_id,omitempty"`
 	// Score is what each player of the match won: sets, or legs in a game without sets.
 	Score [2]int `json:"score"`
+	// Walkover is set when the match was decided without a game, because a player left the
+	// tournament before it (see Match.walkover); it has no game then (GameID 0) and no score.
+	Walkover bool `json:"walkover,omitempty"`
 }
 
 // Match is a game of the schedule. Its players are known once the matches before it
@@ -70,6 +73,9 @@ type State struct {
 	Standings []Standing `json:"standings,omitempty"`
 	Over      bool       `json:"over"`
 	WinnerID  *int64     `json:"winner_id,omitempty"`
+	// Abandoned is set when nobody who is still in the tournament can win it anymore: all
+	// who could left. It ends without a winner then (Tournament.AbortedAt).
+	Abandoned bool `json:"abandoned,omitempty"`
 }
 
 // Completed reports whether the tournament is over and its result final: none of its
@@ -78,18 +84,27 @@ func (st State) Completed() bool {
 	return st.Over && !slices.ContainsFunc(st.Matches, func(m Match) bool { return m.Result != nil && m.Result.Unconfirmed })
 }
 
+// Playing reports whether the player has a match left in the tournament: one of theirs
+// isn't decided yet. Not so one who is out of a knockout, or who played all their matches.
+func (st State) Playing(playerID int64) bool {
+	return slices.ContainsFunc(st.Matches, func(m Match) bool {
+		return slices.Contains(m.PlayerIDs[:], playerID) && m.Winner() == 0
+	})
+}
+
 // Plan computes the schedule of a tournament with the given format and players (in
-// the order of the draw) and the results of the matches started so far, by index.
-func Plan(format Format, playerIDs []int64, results map[int]Result) State {
+// the order of the draw), the players who left it (Tournament.Left) and the results of
+// the matches started so far, by index.
+func Plan(format Format, playerIDs []int64, left map[int64]bool, results map[int]Result) State {
 	if format == Knockout {
-		return knockout(playerIDs, results)
+		return knockout(playerIDs, left, results)
 	}
-	return roundRobin(playerIDs, results)
+	return roundRobin(playerIDs, left, results)
 }
 
 // knockout builds the bracket: the seeds (the draw) are placed so that the best ones
 // meet as late as possible, and the byes go to the best seeds.
-func knockout(playerIDs []int64, results map[int]Result) State {
+func knockout(playerIDs []int64, left map[int64]bool, results map[int]Result) State {
 	size := 1 << bits.Len(uint(len(playerIDs)-1)) // the next power of two
 	st := State{Rounds: bits.Len(uint(size)) - 1}
 
@@ -104,7 +119,7 @@ func knockout(playerIDs []int64, results map[int]Result) State {
 			}
 		}
 		m.Bye = m.PlayerIDs[0] == 0 || m.PlayerIDs[1] == 0
-		m.addResult(results)
+		m.addResult(results, left)
 		round = append(round, m.Index)
 		st.Matches = append(st.Matches, m)
 	}
@@ -116,13 +131,18 @@ func knockout(playerIDs []int64, results map[int]Result) State {
 			for j, prev := range round[i : i+2] {
 				m.PlayerIDs[j] = st.Matches[prev].Winner()
 			}
-			m.addResult(results)
+			m.addResult(results, left)
 			next = append(next, m.Index)
 			st.Matches = append(st.Matches, m)
 		}
 		round = next
 	}
-	if winner := st.Matches[len(st.Matches)-1].Winner(); winner != 0 {
+	winner := st.Matches[len(st.Matches)-1].Winner()
+	switch {
+	case winner == 0:
+	case left[winner]:
+		st.Abandoned = true
+	default:
 		st.Over, st.WinnerID = true, &winner
 	}
 	return st
@@ -145,7 +165,7 @@ func seeding(size int) []int {
 // roundRobin schedules everyone against everyone with the circle method: one player
 // stays, the others turn around them, so everyone plays once per round. With an odd
 // number of players one sits out each round.
-func roundRobin(playerIDs []int64, results map[int]Result) State {
+func roundRobin(playerIDs []int64, left map[int64]bool, results map[int]Result) State {
 	ids := slices.Clone(playerIDs)
 	if len(ids)%2 == 1 {
 		ids = append(ids, 0) // sits out
@@ -162,7 +182,7 @@ func roundRobin(playerIDs []int64, results map[int]Result) State {
 				a, b = b, a // the fixed player doesn't always throw first
 			}
 			m := Match{Index: len(st.Matches), Round: r, PlayerIDs: [2]int64{a, b}}
-			m.addResult(results)
+			m.addResult(results, left)
 			st.Matches = append(st.Matches, m)
 		}
 		// Turn everyone but the first by one.
@@ -200,16 +220,44 @@ func roundRobin(playerIDs []int64, results map[int]Result) State {
 			cmp.Compare(b.For, a.For),
 		)
 	})
-	if over {
-		st.Over, st.WinnerID = true, &st.Standings[0].PlayerID
+	if !over {
+		return st
 	}
+	// Who left stays in the table where their wins put them, but doesn't win the
+	// tournament: the best of those still in it does.
+	i := slices.IndexFunc(st.Standings, func(s Standing) bool { return !left[s.PlayerID] })
+	if i < 0 {
+		st.Abandoned = true
+		return st
+	}
+	st.Over, st.WinnerID = true, &st.Standings[i].PlayerID
 	return st
 }
 
 // addResult adds the result of the match's game, if it was started (only possible
-// once both players are known).
-func (m *Match) addResult(results map[int]Result) {
-	if r, ok := results[m.Index]; ok && !m.Bye && m.PlayerIDs[0] != 0 && m.PlayerIDs[1] != 0 {
+// once both players are known), or decides it without a game (walkover).
+func (m *Match) addResult(results map[int]Result, left map[int64]bool) {
+	if m.Bye || m.PlayerIDs[0] == 0 || m.PlayerIDs[1] == 0 {
+		return
+	}
+	if r, ok := results[m.Index]; ok {
 		m.Result = &r
 	}
+	m.walkover(left)
+}
+
+// walkover decides a match that isn't decided yet and one of whose players left the
+// tournament: the other one wins it without a game. If both left, the first one goes on
+// in their place, so that the bracket goes on; who left doesn't win the tournament
+// (State.Abandoned). A match decided before stays as it was played.
+func (m *Match) walkover(left map[int64]bool) {
+	a, b := m.PlayerIDs[0], m.PlayerIDs[1]
+	if m.Winner() != 0 || (!left[a] && !left[b]) {
+		return
+	}
+	winner := a
+	if left[a] && !left[b] {
+		winner = b
+	}
+	m.Result = &Result{Over: true, WinnerID: winner, Walkover: true}
 }

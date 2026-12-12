@@ -3,9 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"testing"
+
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
-	"testing"
+	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 )
 
 func TestLeaveGame(t *testing.T) {
@@ -208,5 +210,127 @@ func TestLeavingCountsForWhoLeft(t *testing.T) {
 	}
 	if a, b, c := left(anna), left(ben), left(carla); a != 0 || b != 1 || c != 1 {
 		t.Errorf("games left: anna %d, ben %d, carla %d; want 0, 1, 1", a, b, c)
+	}
+}
+
+// tournamentsLeft is how many tournaments the account's own player left early.
+func tournamentsLeft(t *testing.T, s *Service, acc account.Account) int {
+	t.Helper()
+	got, err := s.Stats(context.Background(), acc, stats.Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got[0].X01.TournamentsLeft
+}
+
+// Whoever leaves a running tournament is out of it: the others play on, and the matches
+// of who left go to their opponents without a game.
+func TestLeaveRunningTournament(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newService(t)
+	anna, ben, carla, dora := register(t, s, "anna"), register(t, s, "ben"), register(t, s, "carla"), register(t, s, "dora")
+	for _, friend := range []account.Account{ben, carla, dora} {
+		befriend(t, s, anna, friend)
+	}
+	v, err := createTournament(ctx, s, anna, quickTournament(tournament.Knockout, anna.PlayerID), []string{"ben", "carla", "dora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Tournament.ID
+	for _, acc := range []account.Account{ben, carla, dora} {
+		if _, err := acceptTournament(ctx, s, acc, id, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Semi-finals in the order of the seats: anna–dora and ben–carla.
+	semi1, err := s.StartMatch(ctx, anna, id, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Dora leaves during her semi-final: its game is aborted, anna goes on without it.
+	if v, err = s.LeaveTournament(ctx, dora, id); err != nil || !v.HasLeft || v.CanPlay {
+		t.Fatalf("dora leaving: left %v, can play %v, %v", v.HasLeft, v.CanPlay, err)
+	}
+	if gv, _ := s.Game(ctx, anna, semi1.Game.ID); !gv.Game.Aborted() {
+		t.Error("the game of dora's semi-final is still running")
+	}
+	v, _ = s.Tournament(ctx, anna, id)
+	if r := v.State.Matches[0].Result; v.Tournament.Aborted() || r == nil || !r.Walkover || r.WinnerID != anna.PlayerID {
+		t.Fatalf("after dora left: aborted %v, semi-final %+v; want anna through without a game", v.Tournament.Aborted(), r)
+	}
+	if _, err := s.LeaveTournament(ctx, dora, id); !errors.Is(err, ErrInvalid) {
+		t.Errorf("dora leaving again: %v, want ErrInvalid", err)
+	}
+	// Out of it, dora is free for another game; leaving with a match to play counts as left.
+	if _, err := createGame(ctx, s, dora, x01Game(dora.PlayerID), nil); err != nil {
+		t.Errorf("dora's next game: %v", err)
+	}
+	if got := tournamentsLeft(t, s, dora); got != 1 {
+		t.Errorf("dora left %d tournaments, want 1", got)
+	}
+
+	// Ben beats carla; carla is out and goes, which doesn't count as leaving early.
+	semi2, err := s.StartMatch(ctx, ben, id, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddDart(ctx, ben, semi2.Game.ID, d20); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.LeaveTournament(ctx, carla, id); err != nil {
+		t.Fatal(err)
+	}
+	if got := tournamentsLeft(t, s, carla); got != 0 {
+		t.Errorf("carla left %d tournaments after she was out, want 0", got)
+	}
+
+	// Ben leaves the final from its game: anna wins the tournament.
+	final, err := s.StartMatch(ctx, ben, id, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.LeaveGame(ctx, ben, final.Game.ID); err != nil {
+		t.Fatal(err)
+	}
+	v, _ = s.Tournament(ctx, anna, id)
+	if v.Tournament.Aborted() || !v.State.Over || *v.State.WinnerID != anna.PlayerID {
+		t.Errorf("after ben left the final: aborted %v, over %v; want anna to win", v.Tournament.Aborted(), v.State.Over)
+	}
+}
+
+// When nobody who is still in a tournament can win it anymore, leaving aborts it.
+func TestLeaveTournamentNobodyCanWin(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newService(t)
+	anna, ben, carla := register(t, s, "anna"), register(t, s, "ben"), register(t, s, "carla")
+	befriend(t, s, anna, ben)
+	befriend(t, s, anna, carla)
+	papa, err := s.CreateGuest(ctx, anna, "Papa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := createTournament(ctx, s, anna, quickTournament(tournament.Knockout, anna.PlayerID, papa.ID), []string{"ben", "carla"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Tournament.ID
+	_, _ = acceptTournament(ctx, s, ben, id, nil)
+	_, _ = acceptTournament(ctx, s, carla, id, nil)
+	// Semi-finals anna–carla and Papa–ben: anna's players win both.
+	for match := range 2 {
+		g, err := s.StartMatch(ctx, anna, id, match)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AddDart(ctx, anna, g.Game.ID, d20); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Anna leaves with both finalists: ben and carla are still in, but out of the bracket.
+	if v, err = s.LeaveTournament(ctx, anna, id); err != nil || !v.Tournament.Aborted() {
+		t.Errorf("anna leaving the final of her players: aborted %v, %v; want it aborted", v.Tournament.Aborted(), err)
 	}
 }

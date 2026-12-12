@@ -33,6 +33,12 @@ func tournamentPlayerName(ctx context.Context, v service.TournamentView, id int6
 	return "?"
 }
 
+// leftTournament reports whether the player left the running tournament.
+func leftTournament(v service.TournamentView, playerID int64) bool {
+	p, _ := v.Tournament.Participant(playerID)
+	return p.LeftAt != nil
+}
+
 // scoreUnit is what the score of a match counts: sets, or legs in games without sets.
 func scoreUnit(t Texts, g game.Settings) string {
 	if g.Sets > 1 {

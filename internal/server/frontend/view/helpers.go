@@ -665,7 +665,7 @@ var roundLimits = []int{10, 15, 20, 25, 50, game.MaxRoundLimit}
 // leaveLabel is the text of the button to leave a game: where leaving ends the game, in a
 // game of one account alone or when too few players or only bots would be left
 // (service.GameView.LeavingEnds), it says "abort" ("end" in a game without a winner, which
-// nobody aborts); in a tournament it ends the tournament.
+// nobody aborts); in a tournament's match it leaves the tournament.
 func leaveLabel(t Texts, v service.GameView) string {
 	ends := v.OnlyMine() || v.LeavingEnds()
 	switch {
@@ -679,7 +679,9 @@ func leaveLabel(t Texts, v service.GameView) string {
 	return t.LeaveGame()
 }
 
-func leaveConfirm(t Texts, v service.GameView) string {
+// LeaveConfirm asks before the account leaves the game: the button of the game page, and
+// that of an Alert's Retry.
+func LeaveConfirm(t Texts, v service.GameView) string {
 	ends := v.OnlyMine() || v.LeavingEnds()
 	switch {
 	case v.Game.TournamentID != nil:

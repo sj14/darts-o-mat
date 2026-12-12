@@ -15,7 +15,7 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 ## Games
 
 - Completing a game after a minute (see [AGENTS.md → game state](AGENTS.md#game-state)) doesn't refresh the pages of a tournament or a game that nobody has open: nothing runs then, the next look or click shows it. E.g. a short `hx-trigger` refresh of the tournament page while a result can still be corrected (to talk about with the user, 2026-10-20). Decided: no timer or background job, the minute is worked out when the game is looked at.
-- An "abort it and start the new one" offer when a player already has a seat elsewhere (left out 2026-10-22; leaving a game with others counts in "left early").
+- The offer "Leave it and create the new one" on the other ways to a seat: joining an open game, accepting an invitation, the quick match, a rematch (left out 2026-12-12: built for the start form first, where going to the other game and back would lose the settings; elsewhere the link and one click back do it).
 - The game's settings in the lobby instead of the start form (asked 2026-10-22, put off by the user to finish the lobby first). Open question: who may change them until when, e.g. only while no other account is in, so strangers aren't surprised.
 - Reordering the players in the lobby (left out 2026-10-22; the order is drawn at the start).
 - Allow others to watch games if they know the link.
@@ -31,6 +31,7 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 - Groups + knockout: groups as round robin, the best N per group into a bracket (group winners against runners-up of other groups). Reuses table and bracket ([AGENTS.md → tournaments](AGENTS.md#tournaments)); new: group assignment, qualification, seeding from the groups, stage transition, page with several tables. Effort roughly a third of the tournaments built so far.
 - Final (or last round) of a tournament with its own legs/sets.
+- A player who is out of a knockout, or played all their matches of a round robin, is free for other games without leaving the tournament (noted 2026-12-12: today they leave it, which doesn't count as left early; a result that can still be corrected may bring them back into the bracket).
 
 ## Statistics
 

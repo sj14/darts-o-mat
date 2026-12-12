@@ -6,8 +6,11 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
+	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
+	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 )
 
 func TestTurnLimit(t *testing.T) {
@@ -293,5 +296,49 @@ func TestRetryTurn(t *testing.T) {
 	s.retryTurn(gameID)
 	if s.timers[gameID] != nil {
 		t.Errorf("a timer after %d tries, want none", maxRetries)
+	}
+}
+
+// Who misses their turns in a tournament's match leaves the tournament: the opponent wins
+// the match without its game, and the others play on.
+func TestTurnLimitInTournament(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newService(t)
+	anna, ben, carla := register(t, s, "anna"), register(t, s, "ben"), register(t, s, "carla")
+	befriend(t, s, anna, ben)
+	befriend(t, s, anna, carla)
+	offset := time.Duration(0)
+	s.now = func() time.Time { return time.Now().Add(offset) }
+
+	tr := quickTournament(tournament.RoundRobin, anna.PlayerID)
+	tr.TurnSeconds = 60
+	v, err := createTournament(ctx, s, anna, tr, []string{"ben", "carla"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Tournament.ID
+	_, _ = acceptTournament(ctx, s, ben, id, nil)
+	v, _ = acceptTournament(ctx, s, carla, id, nil)
+	m := v.State.Matches[0]
+	acc := map[int64]account.Account{anna.PlayerID: anna, ben.PlayerID: ben, carla.PlayerID: carla}[m.PlayerIDs[0]]
+	g, err := s.StartMatch(ctx, acc, id, m.Index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Both miss their turns; the first player misses the third in a row first.
+	for range 2*game.MaxSkips - 1 {
+		offset += 2 * time.Minute
+		s.turnTimer(g.Game.ID)
+	}
+	v, _ = s.Tournament(ctx, anna, id)
+	if r := v.State.Matches[m.Index].Result; v.Tournament.Aborted() || r == nil || !r.Walkover || r.WinnerID != m.PlayerIDs[1] {
+		t.Fatalf("after %d missed turns: aborted %v, match %+v; want the second player to win without the game", game.MaxSkips, v.Tournament.Aborted(), r)
+	}
+	if !v.Tournament.Left()[m.PlayerIDs[0]] {
+		t.Error("the player who missed their turns is still in the tournament")
+	}
+	if got, _ := s.Stats(ctx, acc, stats.Filter{}); got[0].X01.TournamentsLeft != 0 {
+		t.Errorf("missing turns counted as leaving %d tournaments, want 0", got[0].X01.TournamentsLeft)
 	}
 }

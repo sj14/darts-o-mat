@@ -139,8 +139,9 @@ func (v GameView) LeavingEnds() bool {
 }
 
 // LeaveTournament lets an account leave a tournament with all its players. In the lobby
-// they are removed (the returned view is empty then); once it is running, it ends for everyone (user's decision
-// 2026-10-18): it is aborted with its running games, its finished games stay.
+// they are removed (the returned view is empty then). Once it is running, the others play
+// on without them (withdraw): the matches they played stay, those they didn't go to their
+// opponents without a game (tournament.Result.Walkover).
 func (s *Service) LeaveTournament(ctx context.Context, acc account.Account, id int64) (TournamentView, error) {
 	unlock, err := s.lock(ctx, "LeaveTournament")
 	if err != nil {
@@ -162,6 +163,8 @@ func (s *Service) LeaveTournament(ctx context.Context, acc account.Account, id i
 		return TournamentView{}, ErrAborted
 	case v.State.Over:
 		return TournamentView{}, fmt.Errorf("%w: the tournament is over", ErrInvalid)
+	case v.HasLeft:
+		return TournamentView{}, fmt.Errorf("%w: you left the tournament already", ErrInvalid)
 	}
 	if err := s.leaveTournament(ctx, acc, t, true); err != nil {
 		return TournamentView{}, err
@@ -192,12 +195,70 @@ func (s *Service) leaveTournament(ctx context.Context, acc account.Account, t to
 		s.notifyTournament(t.ID)
 		return nil
 	}
-	if err := s.abortTournament(ctx, &t); err != nil {
+	// Who has no match left (out of a knockout, or all theirs played) only goes, they
+	// don't leave the tournament early.
+	left := t.Left()
+	var leaving, quits []int64
+	for _, id := range v.Mine {
+		if left[id] {
+			continue
+		}
+		leaving = append(leaving, id)
+		if v.State.Playing(id) {
+			quits = append(quits, id)
+		}
+	}
+	if len(leaving) == 0 {
+		return nil
+	}
+	if err := s.withdraw(ctx, t, leaving); err != nil {
 		return err
 	}
 	if voluntary {
-		return s.recordQuits(ctx, t.Settings, true, t.ID, v.Mine)
+		return s.recordQuits(ctx, t.Settings, true, t.ID, quits)
 	}
+	return nil
+}
+
+// withdraw takes the players out of the running tournament: they are marked as left, and
+// the games of their matches that are still running are aborted, so those matches go to
+// their opponents without a game, like the matches they would have played. When nobody
+// who is still in it can win it anymore (tournament.State.Abandoned), the tournament is
+// aborted. The caller holds the lock (s.lock).
+func (s *Service) withdraw(ctx context.Context, t tournament.Tournament, playerIDs []int64) error {
+	if err := s.store.LeaveTournament(ctx, t.ID, playerIDs, s.now()); err != nil {
+		return err
+	}
+	games, err := s.store.ListTournamentGames(ctx, t.ID)
+	if err != nil {
+		return err
+	}
+	for _, g := range games {
+		if !slices.ContainsFunc(g.PlayerIDs(), func(id int64) bool { return slices.Contains(playerIDs, id) }) {
+			continue
+		}
+		v, err := s.build(ctx, g)
+		if err != nil {
+			return err
+		}
+		if !v.Finished() {
+			if err := s.abortGame(ctx, &g); err != nil {
+				return err
+			}
+		}
+	}
+	t, err = s.store.GetTournament(ctx, t.ID)
+	if err != nil {
+		return err
+	}
+	v, err := s.buildTournament(ctx, t)
+	if err != nil {
+		return err
+	}
+	if v.State.Abandoned {
+		return s.abortTournament(ctx, &t)
+	}
+	s.notifyTournament(t.ID)
 	return nil
 }
 

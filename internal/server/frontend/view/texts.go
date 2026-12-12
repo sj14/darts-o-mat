@@ -495,6 +495,13 @@ type Texts interface {
 	WinsTournament(name string) string
 	LeaveTournament() string
 	LeaveTournamentConfirm() string
+	// LeaveAndRetry is the button of an alert that a player is in another game or
+	// tournament: leave it and send the form again (view.Retry).
+	LeaveAndRetry() string
+	YouLeftTournament() string
+	// Walkover is said of a match decided without a game, because a player left the
+	// tournament.
+	Walkover() string
 	Bracket() string
 	RoundName(rounds, round int) string
 	Bye() string

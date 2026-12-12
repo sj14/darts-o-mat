@@ -154,8 +154,8 @@ func (s *Service) retryTurn(gameID int64) {
 
 // endTurn is what happens when the time for a turn is up: the turn is skipped, and after
 // MaxSkips skipped turns in a row the player leaves the game (the game is aborted if
-// that would leave too few players (turn.Log.MinPlayers), or only bots; a tournament ends
-// for everyone, like when a player leaves it). While bulling off the player is out of the bull-off
+// that would leave too few players (turn.Log.MinPlayers), or only bots; in a tournament's
+// match the player leaves the tournament, see endGameOf). While bulling off the player is out of the bull-off
 // (turn.Turn.Skip); while the turn waits for the takeout the darts are taken out instead.
 // The caller holds the lock (s.lock).
 func (s *Service) endTurn(ctx context.Context, g game.Game, v GameView) error {
@@ -180,7 +180,7 @@ func (s *Service) endTurn(ctx context.Context, g game.Game, v GameView) error {
 		return err
 	}
 	if abort {
-		return s.endGameOf(ctx, g)
+		return s.endGameOf(ctx, g, player)
 	}
 	if err := s.store.AddDart(ctx, &entry); err != nil {
 		return err
@@ -203,9 +203,11 @@ func tooFewLeft(g game.Game, entries []throw.Dart) (abort bool, err error) {
 	return onlyBotsLeft(g, st), nil
 }
 
-// endGameOf aborts a game that too few players are left in, and the tournament it is a
-// match of. The caller holds the lock (s.lock).
-func (s *Service) endGameOf(ctx context.Context, g game.Game) error {
+// endGameOf aborts a game that too few players are left in after the player left it. In a
+// tournament's match the player leaves the tournament instead (withdraw), which aborts the
+// game, so the opponent wins the match without it; like a player who misses their turns in
+// a game, that doesn't count as left early (stats.Quit). The caller holds the lock (s.lock).
+func (s *Service) endGameOf(ctx context.Context, g game.Game, playerID int64) error {
 	if g.TournamentID == nil {
 		return s.abortGame(ctx, &g)
 	}
@@ -213,7 +215,7 @@ func (s *Service) endGameOf(ctx context.Context, g game.Game) error {
 	if err != nil {
 		return err
 	}
-	return s.abortTournament(ctx, &t)
+	return s.withdraw(ctx, t, []int64{playerID})
 }
 
 // skippedInARow counts the turns the player skipped since they last threw a dart.

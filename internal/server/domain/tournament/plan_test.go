@@ -15,7 +15,7 @@ func TestSeeding(t *testing.T) {
 func TestKnockout(t *testing.T) {
 	t.Parallel()
 	players := []int64{1, 2, 3, 4, 5} // seeds 1 to 5
-	st := Plan(Knockout, players, nil)
+	st := Plan(Knockout, players, nil, nil)
 	if st.Rounds != 3 || len(st.Matches) != 7 {
 		t.Fatalf("%d rounds, %d matches, want 3 rounds with 4+2+1 matches", st.Rounds, len(st.Matches))
 	}
@@ -39,7 +39,7 @@ func TestKnockout(t *testing.T) {
 		5: {GameID: 11, Over: true, WinnerID: 3, Score: [2]int{2, 3}},
 		4: {GameID: 12}, // running
 	}
-	st = Plan(Knockout, players, results)
+	st = Plan(Knockout, players, nil, results)
 	if st.Matches[4].PlayerIDs != [2]int64{1, 5} || st.Matches[4].Ready() {
 		t.Errorf("semi-final 1: %v ready %v, want [1 5] running", st.Matches[4].PlayerIDs, st.Matches[4].Ready())
 	}
@@ -49,7 +49,7 @@ func TestKnockout(t *testing.T) {
 
 	results[4] = Result{GameID: 12, Over: true, WinnerID: 1, Score: [2]int{3, 0}}
 	results[6] = Result{GameID: 13, Over: true, WinnerID: 3, Score: [2]int{1, 3}}
-	st = Plan(Knockout, players, results)
+	st = Plan(Knockout, players, nil, results)
 	if !st.Over || st.WinnerID == nil || *st.WinnerID != 3 {
 		t.Errorf("over %v winner %v, want 3", st.Over, st.WinnerID)
 	}
@@ -62,7 +62,7 @@ func TestRoundRobin(t *testing.T) {
 		for i := range n {
 			players = append(players, int64(i+1))
 		}
-		st := Plan(RoundRobin, players, nil)
+		st := Plan(RoundRobin, players, nil, nil)
 		if len(st.Matches) != n*(n-1)/2 {
 			t.Errorf("%d players: %d matches, want %d", n, len(st.Matches), n*(n-1)/2)
 		}
@@ -87,7 +87,7 @@ func TestRoundRobin(t *testing.T) {
 func TestStandings(t *testing.T) {
 	t.Parallel()
 	players := []int64{1, 2, 3}
-	st := Plan(RoundRobin, players, nil)
+	st := Plan(RoundRobin, players, nil, nil)
 	results := map[int]Result{}
 	for _, m := range st.Matches {
 		// 3 beats everyone; 1 beats 2 3:2, so 2 is last.
@@ -109,7 +109,7 @@ func TestStandings(t *testing.T) {
 		}
 		results[m.Index] = r
 	}
-	st = Plan(RoundRobin, players, results)
+	st = Plan(RoundRobin, players, nil, results)
 	var order []int64
 	for _, s := range st.Standings {
 		order = append(order, s.PlayerID)
@@ -129,7 +129,7 @@ func TestKnockoutSizes(t *testing.T) {
 		for i := range n {
 			players = append(players, int64(i+1))
 		}
-		st := Plan(Knockout, players, nil)
+		st := Plan(Knockout, players, nil, nil)
 		size := 1
 		for size < n {
 			size *= 2
@@ -146,5 +146,66 @@ func TestKnockoutSizes(t *testing.T) {
 		if len(st.Matches) != size-1 || byes != size-n {
 			t.Errorf("%d players: %d matches, %d byes, want %d and %d", n, len(st.Matches), byes, size-1, size-n)
 		}
+	}
+}
+
+func TestKnockoutWalkover(t *testing.T) {
+	t.Parallel()
+	players := []int64{1, 2, 3, 4} // semi-finals 1–4 and 2–3
+	results := map[int]Result{0: {GameID: 10, Over: true, WinnerID: 1, Score: [2]int{3, 1}}}
+	// 3 left: 2 goes to the final without a game; the played semi-final stays.
+	st := Plan(Knockout, players, map[int64]bool{3: true}, results)
+	if r := st.Matches[1].Result; r == nil || !r.Walkover || r.WinnerID != 2 || st.Matches[1].Ready() {
+		t.Fatalf("semi-final 2: %+v, want a walkover for 2", r)
+	}
+	if st.Matches[0].Result.Walkover || st.Matches[2].PlayerIDs != [2]int64{1, 2} || !st.Matches[2].Ready() || st.Over {
+		t.Errorf("semi-final 1 %+v, final %v ready %v, want the played result and a final 1–2 to play", st.Matches[0].Result, st.Matches[2].PlayerIDs, st.Matches[2].Ready())
+	}
+
+	// 1 leaves too: 2 wins the final without a game.
+	st = Plan(Knockout, players, map[int64]bool{1: true, 3: true}, results)
+	if !st.Over || *st.WinnerID != 2 || st.Abandoned {
+		t.Errorf("over %v winner %v abandoned %v, want 2 to win", st.Over, st.WinnerID, st.Abandoned)
+	}
+
+	// Both finalists left: 4, who is still in, is out already, so nobody can win.
+	st = Plan(Knockout, players, map[int64]bool{1: true, 2: true, 3: true}, results)
+	if st.Over || st.WinnerID != nil || !st.Abandoned {
+		t.Errorf("over %v winner %v abandoned %v, want abandoned", st.Over, st.WinnerID, st.Abandoned)
+	}
+}
+
+func TestRoundRobinWalkover(t *testing.T) {
+	t.Parallel()
+	players := []int64{1, 2, 3}
+	st := Plan(RoundRobin, players, nil, nil)
+	// 1 beat 2 and 3 and left before 2 met 3.
+	results := map[int]Result{}
+	for _, m := range st.Matches {
+		if m.PlayerIDs[0] == 1 || m.PlayerIDs[1] == 1 {
+			r := Result{GameID: int64(m.Index + 1), Over: true, WinnerID: 1, Score: [2]int{3, 0}}
+			if m.PlayerIDs[1] == 1 {
+				r.Score = [2]int{0, 3}
+			}
+			results[m.Index] = r
+		}
+	}
+	st = Plan(RoundRobin, players, map[int64]bool{1: true}, results)
+	if st.Over {
+		t.Fatalf("over after 1 left, want 2 and 3 to play")
+	}
+	// 3 leaves too: 2 wins their match without a game and the tournament, though 1 won more.
+	st = Plan(RoundRobin, players, map[int64]bool{1: true, 3: true}, results)
+	if !st.Over || *st.WinnerID != 2 || st.Standings[0].PlayerID != 1 {
+		t.Errorf("over %v winner %v table %+v, want 2 to win with 1 first in the table", st.Over, st.WinnerID, st.Standings)
+	}
+	if s := st.Standings[1]; s.PlayerID != 2 || s.Won != 1 || s.For != 0 || s.Against != 3 {
+		t.Errorf("player 2: %+v, want 1 won by walkover, 0:3", s)
+	}
+
+	// Everyone left: nobody wins.
+	st = Plan(RoundRobin, players, map[int64]bool{1: true, 2: true, 3: true}, results)
+	if st.Over || !st.Abandoned {
+		t.Errorf("over %v abandoned %v, want abandoned", st.Over, st.Abandoned)
 	}
 }

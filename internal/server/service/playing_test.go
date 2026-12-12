@@ -38,6 +38,8 @@ func TestOneSeatPerPlayer(t *testing.T) {
 		t.Fatal("a game while waiting in a lobby")
 	} else if g, _, ok := busyIn(err); !ok || g != lobby.Game.ID || !errors.Is(err, ErrInvalid) {
 		t.Errorf("game while in a lobby: %v, want PlayerBusyError for game %d", err, lobby.Game.ID)
+	} else if busy, _ := errors.AsType[PlayerBusyError](err); !busy.Mine {
+		t.Error("anna's own player busy: not hers")
 	}
 	if _, err := s.LeaveGame(ctx, anna, lobby.Game.ID); err != nil {
 		t.Fatal(err)
@@ -88,6 +90,8 @@ func TestOneSeatPerPlayer(t *testing.T) {
 	unlock()
 	if g, tr, ok := busyIn(err); !ok || g != 0 || tr != 0 {
 		t.Errorf("ben busy, seen by cara: %v, want PlayerBusyError without a link", err)
+	} else if busy, _ := errors.AsType[PlayerBusyError](err); busy.Mine {
+		t.Error("ben busy, seen by cara: cara's player")
 	}
 
 	// A game that is over counts no more, though it can still be corrected; a game left

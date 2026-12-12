@@ -35,6 +35,9 @@ type TournamentView struct {
 	// The following fields depend on the account the view was created for.
 	CanPlay bool `json:"can_play"` // may start the games of its players' matches
 	Invited bool `json:"invited"`  // has a pending invitation to answer
+	// HasLeft is set if the account's players left the running tournament
+	// (LeaveTournament); it can look at it but not play anymore.
+	HasLeft bool `json:"has_left,omitempty"`
 	// Mine are the players of the account that take part: its own player and its guests.
 	Mine []int64 `json:"-"`
 	// Boards are the boards the viewer can pick to accept an invitation on, or for its
@@ -199,6 +202,10 @@ func (s *Service) tournamentView(ctx context.Context, acc account.Account, t tou
 		return TournamentView{}, err
 	}
 	v.Mine, v.Invited, v.CanPlay = pt.mine, pt.invited, pt.canPlay
+	left := t.Left()
+	if t.Started() && !slices.ContainsFunc(v.Mine, func(id int64) bool { return !left[id] }) {
+		v.HasLeft, v.CanPlay = true, false
+	}
 	if v.Invited || (v.CanPlay && !t.Started()) {
 		if v.Boards, err = s.tournamentBoardChoices(ctx, acc, t); err != nil {
 			return TournamentView{}, err
@@ -257,7 +264,7 @@ func (s *Service) buildTournament(ctx context.Context, t tournament.Tournament) 
 		results[g.TournamentMatch] = r
 	}
 	if t.Started() { // the schedule needs all players, drawn
-		v.State = tournament.Plan(t.Format, t.PlayerIDs(), results)
+		v.State = tournament.Plan(t.Format, t.PlayerIDs(), t.Left(), results)
 	}
 	// A completed tournament can't change anymore: whoever looks at it first stores that,
 	// like the statistics of a game, so later lookups leave it out in SQL.

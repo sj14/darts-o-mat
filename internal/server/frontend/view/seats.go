@@ -47,7 +47,7 @@ type lobbySeat struct {
 }
 
 func gameLobby(t Texts, v service.GameView) lobbyModel {
-	m := lobbyModel{base: gameURL(v.Game.ID, ""), target: "#board", Lobby: v.Game.Lobby, invited: v.Invited, canPlay: v.CanThrow, canStart: v.CanStart, boards: boardsOfChoices(v.Boards), choices: v.Choices, leaveConfirm: leaveConfirm(t, v)}
+	m := lobbyModel{base: gameURL(v.Game.ID, ""), target: "#board", Lobby: v.Game.Lobby, invited: v.Invited, canPlay: v.CanThrow, canStart: v.CanStart, boards: boardsOfChoices(v.Boards), choices: v.Choices, leaveConfirm: LeaveConfirm(t, v)}
 	m.bots, m.mode, m.botSpreadUM = m.canPlay && !m.Open() && !v.Game.Mode.NoWinner(), v.Game.Mode, v.BotSpreadUM
 	for _, p := range v.Players {
 		seat, _ := v.Game.Participant(p.ID)

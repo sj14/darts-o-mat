@@ -118,7 +118,8 @@ func TestDeleteAccount(t *testing.T) {
 	_, _ = acceptGame(ctx, s, anna, bens.Game.ID, nil)
 	// An invitation of ben's that nobody answered: declined.
 	invited, _ := createGame(ctx, s, cara, x01Game(carasGuest.ID), []string{"ben"})
-	// A tournament of ben's guests with dora: aborted.
+	// A tournament of ben's guests with dora: ben's guests leave it, and dora wins their
+	// matches without a game.
 	tv, _ := createTournament(ctx, s, ben, quickTournament(tournament.RoundRobin, bensOthers...), []string{"dora"})
 	_, _ = acceptTournament(ctx, s, dora, tv.Tournament.ID, nil)
 
@@ -158,8 +159,8 @@ func TestDeleteAccount(t *testing.T) {
 	if v, _ := s.Game(ctx, cara, invited.Game.ID); len(v.Game.Participants) != 1 {
 		t.Errorf("the open invitation: players %v; want it withdrawn", v.Game.PlayerIDs())
 	}
-	if v, _ := s.Tournament(ctx, dora, tv.Tournament.ID); !v.Tournament.Aborted() {
-		t.Error("the tournament ben took part in wasn't aborted")
+	if v, _ := s.Tournament(ctx, dora, tv.Tournament.ID); v.Tournament.Aborted() || !v.State.Over || *v.State.WinnerID != dora.PlayerID {
+		t.Errorf("the tournament ben took part in: aborted %v, over %v; want dora to win it", v.Tournament.Aborted(), v.State.Over)
 	}
 	after, _ := s.Stats(ctx, anna, stats.Filter{})
 	if before[0].X01 != after[0].X01 {

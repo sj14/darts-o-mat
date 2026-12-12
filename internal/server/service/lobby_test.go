@@ -143,7 +143,7 @@ func TestOpenTournament(t *testing.T) {
 }
 
 // Leaving a tournament that hasn't started takes the player out and shows nothing; leaving a
-// running one shows it, aborted.
+// running one shows it, going on without the player.
 func TestLeaveTournamentViews(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -166,8 +166,8 @@ func TestLeaveTournamentViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	running, err := s.LeaveTournament(ctx, carla, id)
-	if err != nil || !running.Tournament.Aborted() {
-		t.Errorf("leave a running tournament: aborted %v, %v; want it aborted and shown", running.Tournament.Aborted(), err)
+	if err != nil || running.Tournament.Aborted() || !running.HasLeft || running.CanPlay {
+		t.Errorf("leave a running tournament: aborted %v, left %v, can play %v, %v; want it shown, going on without her", running.Tournament.Aborted(), running.HasLeft, running.CanPlay, err)
 	}
 	// Only carla, who left, has it in her statistics; leaving the lobby earlier counted for nobody.
 	for name, want := range map[string]int{"anna": 0, "ben": 0, "carla": 1} {

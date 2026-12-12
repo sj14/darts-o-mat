@@ -102,11 +102,11 @@ func (store *Store) tournamentsOf(accountID, playerID int64) *bun.SelectQuery {
 }
 
 // ListUnfinishedTournamentsByPlayer returns the tournaments the player took a seat in
-// (accepted) that are neither aborted nor completed, newest first. Whether one is over its
-// games tell, so the caller still checks that.
+// (accepted) and didn't leave that are neither aborted nor completed, newest first. Whether
+// one is over its games tell, so the caller still checks that.
 func (store *Store) ListUnfinishedTournamentsByPlayer(ctx context.Context, playerID int64) ([]tournament.Tournament, error) {
 	seated := store.db.NewSelect().Model((*tournament.Participant)(nil)).Column("tournament_id").
-		Where("player_id = ?", playerID).Where("status = ?", game.InvitationAccepted)
+		Where("player_id = ?", playerID).Where("status = ?", game.InvitationAccepted).Where("left_at IS NULL")
 	return store.scanTournaments(ctx, store.db.NewSelect().Where("id IN (?)", seated).
 		Where("aborted_at IS NULL").Where("completed_at IS NULL").Order("id DESC"))
 }
@@ -180,6 +180,15 @@ func (store *Store) RemoveTournamentParticipant(ctx context.Context, tournamentI
 // CompleteTournament stores when a tournament was completed, unless that is stored already.
 func (store *Store) CompleteTournament(ctx context.Context, t *tournament.Tournament) error {
 	_, err := store.db.NewUpdate().Model(t).Column("completed_at").WherePK().Where("completed_at IS NULL").Exec(ctx)
+	return err
+}
+
+// LeaveTournament stores that the players left the running tournament, those who didn't
+// leave it before.
+func (store *Store) LeaveTournament(ctx context.Context, tournamentID int64, playerIDs []int64, at time.Time) error {
+	_, err := store.db.NewUpdate().Model((*tournament.Participant)(nil)).Set("left_at = ?", at).
+		Where("tournament_id = ?", tournamentID).Where("player_id IN (?)", bun.In(playerIDs)).
+		Where("left_at IS NULL").Exec(ctx)
 	return err
 }
 
