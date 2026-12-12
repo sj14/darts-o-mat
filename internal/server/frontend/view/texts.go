@@ -347,6 +347,8 @@ type Texts interface {
 	InviteFriends() string
 	NoFriendsBefore() string
 	NoFriendsAfter() string
+	// ManageFriends links from the start page's list of friends to the page of the friends.
+	ManageFriends() string
 	Board() string
 	NoBoard() string
 	X01Description() string

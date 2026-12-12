@@ -515,6 +515,7 @@ func (textsEN) Players() string         { return "Players" }
 func (textsEN) InviteFriends() string   { return "Invite friends" }
 func (textsEN) NoFriendsBefore() string { return "Add other accounts under " }
 func (textsEN) NoFriendsAfter() string  { return " to invite them." }
+func (textsEN) ManageFriends() string   { return "Manage" }
 func (textsEN) Board() string           { return "Board" }
 func (textsEN) NoBoard() string         { return "none" }
 func (textsEN) X01Description() string  { return "Play down from 301, 501 or 701 to exactly 0." }

@@ -495,6 +495,7 @@ func (textsDE) Players() string         { return "Mitspieler" }
 func (textsDE) InviteFriends() string   { return "Freunde einladen" }
 func (textsDE) NoFriendsBefore() string { return "Füge unter " }
 func (textsDE) NoFriendsAfter() string  { return " andere Accounts hinzu, um sie einzuladen." }
+func (textsDE) ManageFriends() string   { return "Verwalten" }
 func (textsDE) NoBoard() string         { return "ohne" }
 func (textsDE) X01Description() string  { return "Von 301, 501 oder 701 auf genau 0 runterspielen." }
 func (textsDE) AroundTheClockDescription() string {

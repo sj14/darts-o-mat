@@ -49,6 +49,7 @@ func (c *Controller) Routes() http.Handler {
 		r.Use(inputMiddleware)
 
 		r.Get("/", c.home)
+		r.Get("/home/friends", c.showHomeFriends)
 		r.Post("/language", c.setLanguage)
 		r.Get("/settings", c.showSettings)
 		r.Post("/settings/color", c.setColor)

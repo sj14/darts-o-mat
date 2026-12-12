@@ -200,3 +200,14 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 	}
 	return g, nil
 }
+
+// showHomeFriends answers the start page's list of friends, which asks every 30 seconds so
+// their presence stays current.
+func (c *Controller) showHomeFriends(w http.ResponseWriter, r *http.Request) {
+	list, err := c.svc.Friends(r.Context(), auth.Account(r.Context()))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	render(w, r, http.StatusOK, view.HomeFriends(list.Friends))
+}

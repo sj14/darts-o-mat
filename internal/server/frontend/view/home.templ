@@ -51,6 +51,7 @@ templ Home(m HomeModel) {
 		<div class="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
 			@newGame(m)
 			<div class="flex flex-col gap-6">
+				@HomeFriends(m.Friends.Friends)
 				if len(m.Tournaments) > 0 {
 					@panel("") {
 						@sectionTitle(T(ctx).Tournaments())
@@ -63,6 +64,29 @@ templ Home(m HomeModel) {
 			</div>
 		</div>
 	}
+}
+
+// HomeFriends is the start page's list of friends, those online first, each with whether
+// they are online or playing; they are invited in the lobby. The list asks for itself every
+// 30 seconds (controller.showHomeFriends), so the presence stays current.
+templ HomeFriends(friends []service.Friend) {
+	<div id="home-friends" hx-get="/home/friends" hx-trigger="every 30s" hx-swap="outerHTML">
+		@panel("") {
+			<div class="flex items-baseline justify-between gap-3">
+				@sectionTitle(T(ctx).NavFriends())
+				<a href="/friends" class={ linkClass, "text-sm" }>{ T(ctx).ManageFriends() }</a>
+			</div>
+			if len(friends) == 0 {
+				<p class="text-sm text-white/50">{ T(ctx).NoFriendsBefore() }<a href="/friends" class={ linkClass }>{ T(ctx).NavFriends() }</a>{ T(ctx).NoFriendsAfter() }</p>
+			} else {
+				<ul class="divide-y divide-white/10">
+					for _, f := range friendsByPresence(friends) {
+						@friendItem(f)
+					}
+				</ul>
+			}
+		}
+	</div>
 }
 
 templ invitations(views []service.GameView) {

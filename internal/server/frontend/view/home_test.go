@@ -5,6 +5,7 @@ import (
 	"context"
 	"maps"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
@@ -12,6 +13,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
+	"github.com/sj14/darts-o-mat/internal/server/service"
 )
 
 // The start form preselects the settings it is given, and only those.
@@ -67,5 +69,28 @@ func TestNewGamePreselectsTheSettings(t *testing.T) {
 	want = map[string]string{"turn_seconds": "0", "round_limit": "10"}
 	if got := render(free); !maps.Equal(got, want) {
 		t.Errorf("free throw: checked %v, want %v", got, want)
+	}
+}
+
+// The start page lists the friends online first, then those in a game, then the others.
+func TestHomeFriends(t *testing.T) {
+	t.Parallel()
+	friends := []service.Friend{
+		{Username: "anna", Name: "anna", Presence: service.PresenceOffline},
+		{Username: "ben", Name: "ben", Presence: service.PresencePlaying},
+		{Username: "carla", Name: "carla", Presence: service.PresenceOnline},
+		{Username: "dora", Name: "dora", Presence: service.PresenceOffline},
+	}
+	var b bytes.Buffer
+	if err := HomeFriends(friends).Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+	names := regexp.MustCompile(`uppercase">([a-z]+)</span>`)
+	var got []string
+	for _, m := range names.FindAllStringSubmatch(b.String(), -1) {
+		got = append(got, m[1])
+	}
+	if want := []string{"carla", "ben", "anna", "dora"}; !slices.Equal(got, want) {
+		t.Errorf("friends in the order %v, want %v", got, want)
 	}
 }

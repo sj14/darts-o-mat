@@ -568,6 +568,27 @@ func presenceText(t Texts, p service.Presence) string {
 	}
 }
 
+// friendsByPresence orders the friends as the start page lists them: those online first,
+// as they could play at once, then those in a game, then those offline, each in the order
+// given.
+func friendsByPresence(friends []service.Friend) []service.Friend {
+	rank := func(p service.Presence) int {
+		switch p {
+		case service.PresenceOnline:
+			return 0
+		case service.PresencePlaying:
+			return 1
+		default:
+			return 2
+		}
+	}
+	sorted := slices.Clone(friends)
+	slices.SortStableFunc(sorted, func(a, b service.Friend) int {
+		return rank(a.Presence) - rank(b.Presence)
+	})
+	return sorted
+}
+
 // friendChoiceLabel is a friend's label in the lobby's invitation select; it says if
 // the friend is online or playing.
 func friendChoiceLabel(t Texts, f service.Friend) string {
