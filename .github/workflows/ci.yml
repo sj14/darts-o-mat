@@ -7,6 +7,8 @@ on:
     branches: [main, "renovate/**"]
   pull_request:
   workflow_call:
+  # Started by vendor-hash.yml after it pushed a new vendorHash to a Renovate branch.
+  workflow_dispatch:
 
 permissions:
   contents: read

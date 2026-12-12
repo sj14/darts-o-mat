@@ -1,0 +1,37 @@
+# Renovate can't run commands on its branches, so this writes the flake's new vendorHash
+# into a Renovate branch whose go.sum changed and starts CI again for that commit.
+# No path filter on go.sum: after a rebase by Renovate the hash commit is gone while
+# go.sum is the same as in the push before, so the filter would skip the run.
+name: Vendor hash
+
+on:
+  push:
+    branches: ["renovate/**"]
+
+permissions:
+  contents: write # push the commit with the new hash
+  actions: write # start CI for it
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - run: nix/update-vendor-hash.sh
+      - name: Commit the new hash and start CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet flake.nix; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          # Renovate ignores commits of this author (gitIgnoredAuthors in sj14/renovate-config),
+          # so it keeps rebasing and automerging the branch.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update the vendorHash of the flake" flake.nix
+          git push
+          # A push with the workflow's own token starts no workflow, a dispatch does.
+          gh workflow run ci.yml --ref "$GITHUB_REF_NAME"
