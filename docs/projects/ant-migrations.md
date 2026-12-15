@@ -4,43 +4,47 @@
 
 The [store](../../internal/server/store/store.go) already uses Ant for queries and transactions. The [migration runner](../../internal/server/store/migrate.go) reads hand-written SQL from release directories and skips versions recorded by Bun. The [schema tests](../../internal/server/store/migrate_test.go) adjust types, defaults and index expressions before comparing the schemas. The steps below retire those adjustments where Ant can handle them directly.
 
-Work through the steps in order. Keep each step independently reviewable and tick it off when its completion criteria hold for both databases.
+Start with the target schema. The statistics defaults can wait for the upstream fix. Keep each step independently reviewable and tick it off when its completion criteria hold for both databases.
 
-## 1. Restore the statistics defaults
+## 1. Establish the target schema
 
-- [ ] Check [Ant issue #372](https://github.com/skudra-go/ant/issues/372) and [PR #416](https://github.com/skudra-go/ant/pull/416). Prefer a released fix. If it is pending, try the patch locally before changing the pinned dependency.
-- [ ] Restore the model defaults for `discipline` in `game_stats`, `tournament_stats` and `quits`, and for `bots` in `game_stats`.
-- [ ] Exercise `InsertMany` with `ON CONFLICT DO NOTHING`. Mix zero and explicit values in both orders, repeat a key and read the results back.
-- [ ] Remove the statistics default overrides from the schema tests once the writes work.
-
-**Done when** SQLite accepts the batches, explicit values survive, and duplicate results leave the original rows unchanged. SQLite does not allow `DEFAULT` as a cell in a `VALUES` list. The proposed fix groups compatible rows and omits defaulted columns.
-
-## 2. Establish the target schema
-
-- [ ] Use the registered models in `store.database` to generate a clean schema for each dialect in a disposable database. Keep a separate copy built from the existing SQL migrations.
-- [ ] Run Ant's native `drift` check on both pairs. Check whether it already handles type aliases, generated IDs, default expressions and the partial unique email index.
-- [ ] Record the remaining differences and review the generated SQL. Use `diff` to compare models with a saved snapshot and `drift` to compare a live database with its expected schema. Creating a snapshot alone changes no tables.
-- [ ] Agree on the two PostgreSQL representation decisions below before writing conversions.
+- [x] Use the registered models in `store.database` to generate a clean schema for each dialect in a disposable database. Keep a separate copy built from the existing SQL migrations.
+- [x] Run Ant's native `drift` check on both pairs. Check whether it already handles type aliases, generated IDs, default expressions and the partial unique email index.
+- [x] Record the remaining differences and review the generated SQL. Use `diff` to compare models with a saved snapshot and `drift` to compare a live database with its expected schema. Creating a snapshot alone changes no tables.
+- [x] Settle PostgreSQL storage for unsigned values and durations before writing migrations.
 
 | Current storage | Ant default | Decision or check |
 | --- | --- | --- |
 | SQLite `VARCHAR`, `TIMESTAMP`, `DOUBLE PRECISION` | `TEXT`, `DATETIME`, `REAL` | Check timestamp reads, ordering and coordinates. Rebuild only where necessary. |
 | PostgreSQL unbounded `VARCHAR` | `TEXT` | Check unique constraints, indexes and defaults. |
-| PostgreSQL `BIGINT` for Go `uint64` | `NUMERIC(20,0)` | Prefer Ant's mapping. Consider `int64` separately only if the domain and API allow it. |
-| PostgreSQL `BIGINT` nanoseconds for Go `time.Duration` | `INTERVAL` | Decide whether microsecond precision is acceptable. Keep integer storage if exact nanoseconds must survive. |
+| PostgreSQL `BIGINT` for Go `uint64` | `NUMERIC(20,0)` | Use Ant’s mapping and keep Go’s `uint64` range. |
+| PostgreSQL `BIGINT` nanoseconds for Go `time.Duration` | `INTERVAL` | Use `INTERVAL`. Truncate fractional microseconds when converting existing nanosecond values. |
 
 **Done when** each remaining difference has an explicit conversion or a documented reason to retain the existing storage. Avoid global test substitutions that would also mask mistakes in future tables.
 
-## 3. Upgrade existing databases safely
+### Findings from the target schema comparison
+
+The pinned Ant commit `90283b1` generated SQL for all 24 tables on both dialects. Both fresh databases passed native `drift` against the models. The same check against databases built from the existing migrations reported 55 differences on SQLite and 35 on PostgreSQL.
+
+- SQLite's generated conversion rebuilds 18 tables, including the accounts table and its partial unique email index. The rebuilds for tables with autoincrement copy the counters from `sqlite_sequence`.
+- PostgreSQL's native check handled the existing generated IDs, equivalent default expressions and the partial email index without a separate difference. Its type changes still need review, especially for locks during deployment.
+- PostgreSQL stored and returned a statistic with `uint64(1 << 63)` in `NUMERIC(20,0)` through the real store. The generated conversions cover four unsigned fields.
+- PostgreSQL's generated conversions for `game_stats.game_time` and `game_stats.leg_time` divide nanoseconds by 1,000 before constructing the interval. A store round trip of 1,234,567,890 ns returned 1,234,567,000 ns.
+- PostgreSQL returned `cached plan must not change result type` when a connection reused a prepared query from before the type changes. Plan the rollout around restarting older replicas and recycling their connections.
+- Both drafts would drop the four statistics defaults absent from the models while the SQLite fix is deferred. Preserve those defaults when preparing the production migrations.
+
+The draft conversions passed native drift on both disposable databases after reopening the store. A sample account retained its timestamp, a sample result retained its points and expected duration, and new accounts did not reuse a deleted ID. The draft removed the four defaults as reported above, so it only establishes feasibility. Production migrations must preserve them while the SQLite fix is pending.
+
+## 2. Upgrade existing databases safely
 
 - [ ] Before trying an upgrade, back up representative databases and verify that the backups restore. Include partially migrated and fully migrated Bun installations, plus databases opened by the Ant experiment.
 - [ ] Add forward migrations for both dialects. Preserve released SQL, version numbers and checksums. Review generated drops, renames, required columns and data conversions by hand.
-- [ ] On SQLite, preserve IDs, autoincrement counters, constraints and indexes across table rebuilds. On PostgreSQL, verify duration units and precision with known values. Check compatibility with older replicas before a rolling deployment.
+- [ ] On SQLite, preserve IDs, autoincrement counters, constraints and indexes across table rebuilds. On PostgreSQL, verify duration units, microsecond truncation and preservation of `NULL` with known values. Check compatibility with older replicas before a rolling deployment.
 - [ ] Compare accounts, games, settings, dart positions and statistics before and after the upgrade. Check that the next insert gets a fresh ID and that restarting applies nothing twice.
 
 **Done when** a fresh install and every supported upgrade path converge on the same schema with the expected data. Document any necessary deployment precautions before rollout.
 
-## 4. Use Ant's migration layout and generator
+## 3. Use Ant's migration layout and generator
 
 - [ ] Configure a separate migration directory and snapshot per dialect. Verify the layout with the pinned Ant version. Keep SQL and snapshots in version control and embed everything the server needs at startup.
 - [ ] Move existing files without changing their contents or version identities. Verify history recognition before removing the custom `migrationSource`. Defer squashing until upgrades from every supported version are covered.
@@ -61,15 +65,24 @@ postgres/versions/
 
 **Done when** one model edit generates both SQL files and snapshots, a second run produces no changes, and startup needs neither a migration CLI nor network access to download tools.
 
-## 5. Replace the custom schema comparison
+## 4. Replace the custom schema comparison
 
-- [ ] Run Ant's native `drift` check for both dialects in CI. Also check that snapshots match the Go models so a missing migration cannot pass unnoticed.
+- [ ] Run Ant's native `drift` check for both dialects in CI. Keep the four existing statistics defaults during the schema conversion. Until the deferred fix lands, use a temporary snapshot that retains those defaults if needed for drift checks. Also check that snapshots match the Go models so a missing migration cannot pass unnoticed.
 - [ ] Deliberately change a column, a default and an index in disposable databases. Confirm the checks report each mismatch, then remove the manual schema rewrites they supersede.
 - [ ] Retain coverage for legacy upgrades, restart safety, concurrent PostgreSQL startup, transaction rollback and mixed statistics batches.
 - [ ] Run `go test ./...` and `go vet ./...`. Follow the [server instructions](../../internal/server/AGENTS.md#testing) to enable the PostgreSQL tests on an isolated instance. Verify the server still builds with `CGO_ENABLED=0`.
 - [ ] Update the [database documentation](../../internal/server/AGENTS.md#database), the [server TODO](../../internal/server/TODO.md#technical) and the Nix dependency hash if dependencies changed.
 
 **Done when** both databases pass native drift checks and intentional discrepancies fail. Keep any unavoidable exception narrow and explain it where it is implemented.
+
+## Deferred SQLite fix for statistics defaults
+
+- [ ] Check [Ant issue #372](https://github.com/skudra-go/ant/issues/372) and [PR #416](https://github.com/skudra-go/ant/pull/416). Prefer a released fix. If it is pending, try the patch locally before changing the pinned dependency.
+- [ ] Restore the model defaults for `discipline` in `game_stats`, `tournament_stats` and `quits`, and for `bots` in `game_stats`.
+- [ ] Exercise `InsertMany` with `ON CONFLICT DO NOTHING`. Mix zero and explicit values in both orders, repeat a key and read the results back.
+- [ ] Remove the statistics default overrides from the schema tests once the writes work.
+
+**Done when** SQLite accepts the batches, explicit values survive, and duplicate results leave the original rows unchanged. SQLite does not allow `DEFAULT` as a cell in a `VALUES` list. The proposed fix groups compatible rows and omits defaulted columns.
 
 ## Routine for future schema changes
 
