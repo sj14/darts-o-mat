@@ -5,65 +5,68 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"path"
+	"strings"
 
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect"
-	"github.com/uptrace/bun/migrate"
+	"github.com/skudra-go/ant"
+	"github.com/skudra-go/ant/migrate"
 )
 
-// migrationFiles are the schema's changes, one directory per database with the same names:
-// since-<tag>/<time>_<what>.tx.up.sql, grouped by the release they came after, each run in a
-// transaction, statements split by "--bun:split". Bun finds them in the subdirectories too.
-//
 //go:embed migrations
 var migrationFiles embed.FS
 
-// migrationLock is the key of the PostgreSQL advisory lock around the migrations; any
-// number that nothing else on the database locks.
-const migrationLock = 0x6461727473 // "darts"
+// Keep the release directories and the numeric versions recorded by older servers.
+type migrationSource string
 
-// migrateSchema brings the database's schema up to date. Bun records the migrations that ran
-// in the table bun_migrations.
-//
-// On PostgreSQL it holds an advisory lock meanwhile, so replicas starting together don't
-// run the same migration twice: the second waits and then finds nothing to do. The lock
-// belongs to the connection, so it is gone when the process dies. SQLite is one file in
-// one process.
-//
-// Once they start, the migrations run to the end even if ctx is cancelled (SIGTERM while
-// the server starts): Bun commits a migration and only then records it in bun_migrations,
-// so a stop between the two would leave a change that ran but isn't recorded, and every
-// later start would fail running it again. Waiting for the lock stays cancellable.
-func migrateSchema(ctx context.Context, db *bun.DB) error {
-	dir := "migrations/sqlite"
-	if db.Dialect().Name() == dialect.PG {
-		dir = "migrations/postgres"
-		conn, err := db.Conn(ctx)
+func (dir migrationSource) Snapshot(context.Context) ([]byte, error) { return nil, nil }
+
+func (dir migrationSource) List(context.Context) ([]migrate.Migration, error) {
+	files, err := fs.Glob(migrationFiles, string(dir)+"/*/*.tx.up.sql")
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no migrations in %s", dir)
+	}
+	var changes []migrate.Migration
+	for _, file := range files {
+		data, err := migrationFiles.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		version, name, _ := strings.Cut(strings.TrimSuffix(path.Base(file), ".tx.up.sql"), "_")
+		changes = append(changes, migrate.Migration{Kind: migrate.Versioned, Version: version, Name: name, File: file, SQL: string(data)})
+	}
+	return changes, nil
+}
+
+// Preserve the advisory lock shared with older replicas during a rolling upgrade.
+const migrationLock = 0x6461727473
+
+func migrateSchema(ctx context.Context, db *database) error {
+	engine := db.Dialect().Name()
+	exists := "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='bun_migrations')"
+	if engine == "postgres" {
+		exists = "SELECT to_regclass('bun_migrations') IS NOT NULL"
+		unlock, err := advisoryLock(ctx, db, migrationLock)
 		if err != nil {
 			return err
 		}
-		defer conn.Close()
-		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock(?)", migrationLock); err != nil {
-			return fmt.Errorf("lock the migrations: %w", err)
-		}
-		// Closing only returns the connection to the pool, which keeps the lock.
-		defer conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock(?)", migrationLock)
+		defer unlock()
 	}
+	// Once started, finish recording the migrations even during server shutdown.
 	ctx = context.WithoutCancel(ctx)
-	files, err := fs.Sub(migrationFiles, dir)
-	if err != nil {
+	cfg := migrate.Config{Source: migrationSource("migrations/" + engine), NoLock: true}
+	var legacy bool
+	if err := db.DB().QueryRowContext(ctx, exists).Scan(&legacy); err != nil {
 		return err
 	}
-	migrations := migrate.NewMigrations()
-	if err := migrations.Discover(files); err != nil {
-		return err
+	if legacy {
+		versions, err := ant.Raw[string](db, "SELECT name FROM bun_migrations").All(ctx)
+		if err != nil {
+			return err
+		}
+		cfg.Skip = versions
 	}
-	migrator := migrate.NewMigrator(db, migrations, migrate.WithMarkAppliedOnSuccess(true))
-	if err := migrator.Init(ctx); err != nil {
-		return err
-	}
-	if _, err := migrator.Migrate(ctx); err != nil {
-		return fmt.Errorf("migrate the database: %w", err)
-	}
-	return nil
+	return migrate.Up(ctx, db, cfg)
 }

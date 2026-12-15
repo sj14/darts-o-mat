@@ -141,10 +141,10 @@ func (s *Service) SetBoardWarnings(ctx context.Context, b board.Board, warnings 
 	if len(warnings) == 0 {
 		warnings = nil // stored as NULL
 	}
-	if slices.Equal(b.Warnings, warnings) {
+	if slices.Equal(warning.List(b.Warnings), warnings) {
 		return nil
 	}
-	b.Warnings = warnings
+	b.Warnings = board.Warnings(warnings)
 	if err := s.store.SetBoardWarnings(ctx, b); err != nil {
 		return err
 	}
