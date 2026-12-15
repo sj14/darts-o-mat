@@ -40,7 +40,7 @@ func (dir migrationSource) List(context.Context) ([]migrate.Migration, error) {
 	return changes, nil
 }
 
-// Preserve the advisory lock shared with older replicas during a rolling upgrade.
+// Use the same advisory lock key across server versions.
 const migrationLock = 0x6461727473
 
 func migrateSchema(ctx context.Context, db *database) error {

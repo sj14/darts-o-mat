@@ -37,12 +37,18 @@ The draft conversions passed native drift on both disposable databases after reo
 
 ## 2. Upgrade existing databases safely
 
-- [ ] Before trying an upgrade, back up representative databases and verify that the backups restore. Include partially migrated and fully migrated Bun installations, plus databases opened by the Ant experiment.
-- [ ] Add forward migrations for both dialects. Preserve released SQL, version numbers and checksums. Review generated drops, renames, required columns and data conversions by hand.
-- [ ] On SQLite, preserve IDs, autoincrement counters, constraints and indexes across table rebuilds. On PostgreSQL, verify duration units, microsecond truncation and preservation of `NULL` with known values. Check compatibility with older replicas before a rolling deployment.
-- [ ] Compare accounts, games, settings, dart positions and statistics before and after the upgrade. Check that the next insert gets a fresh ID and that restarting applies nothing twice.
+- [x] Before trying an upgrade, back up representative databases and verify that the backups restore. Include partially migrated and fully migrated Bun installations, plus databases opened by the Ant experiment.
+- [x] Add forward migrations for both dialects. Preserve released SQL, version numbers and checksums. Review generated drops, renames, required columns and data conversions by hand.
+- [x] On SQLite, preserve IDs, autoincrement counters, constraints and indexes across table rebuilds. On PostgreSQL, verify duration units, microsecond truncation and preservation of `NULL` with known values. Check compatibility with older replicas before a rolling deployment.
+- [x] Compare accounts, games, settings, dart positions and statistics before and after the upgrade. Check that the next insert gets a fresh ID and that restarting applies nothing twice.
 
 **Done when** a fresh install and every supported upgrade path converge on the same schema with the expected data. Document any necessary deployment precautions before rollout.
+
+The paired `ant_column_types` migrations retain the existing SQL history and the four statistics defaults. The schema comparison uses Ant's canonical schema and reconciliation. The four defaults are the only model overrides still needed by that test. Both statistics reads use Ant projections so nullable legacy counters read as zero while the stored values retain `NULL`.
+
+Backup and restore were verified before the upgrade using disposable databases on both dialects. The fixtures covered partial Bun history, full Bun history and Ant history before the type conversion. SQLite used `VACUUM INTO`. PostgreSQL used `pg_dump` and restored into a separate database.
+
+PostgreSQL must start with new connections for this upgrade. Stop all replicas and back up the database before starting the new version. See [server updates](../../cmd/darts-o-mat/README.md#updates).
 
 ## 3. Use Ant's migration layout and generator
 

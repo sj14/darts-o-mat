@@ -4,11 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"slices"
-	"strings"
 	"testing"
+	"time"
 
+	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
+	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 	"github.com/sj14/darts-o-mat/internal/server/store/storetest"
 	"github.com/skudra-go/ant"
+	"github.com/skudra-go/ant/dialect"
+	"github.com/skudra-go/ant/dialect/postgres"
 	"github.com/skudra-go/ant/dialect/sqlite"
 	"github.com/skudra-go/ant/migrate"
 	"github.com/skudra-go/ant/schema"
@@ -43,16 +48,8 @@ func checkSchema(t *testing.T, db *database) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := d.Inspector.Inspect(ctx, d, db.DB(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got.Tables = slices.DeleteFunc(got.Tables, func(table *schema.Table) bool { return table.Name == "ant_migrations" })
-	// The SQL files use the original column types. Ant chooses different names
-	// for text, timestamps and floats, and different storage for Go durations and uint64.
+	// The SQLite bulk insert still writes these values explicitly (Ant #372).
 	for _, table := range want.Tables {
-		// Statistics always supply these values. Marking them as defaulted would
-		// make Ant emit DEFAULT inside SQLite multi-row inserts with ON CONFLICT.
 		switch table.Name {
 		case "game_stats":
 			table.Column("bots").Default = "false"
@@ -60,40 +57,22 @@ func checkSchema(t *testing.T, db *database) {
 		case "quits", "tournament_stats":
 			table.Column("discipline").Default = "''"
 		}
-		for _, col := range table.Columns {
-			switch col.Type {
-			case "text", "VARCHAR":
-				col.Type = "varchar"
-				if got.Dialect == "postgres" {
-					col.Type = "character varying"
-				}
-			case "datetime":
-				col.Type = "timestamp"
-			case "real":
-				col.Type = "double precision"
-			case "timestamptz":
-				col.Type = "timestamp with time zone"
-			case "numeric(20,0)", "interval":
-				col.Type = "bigint"
-			}
-		}
 	}
-	for _, table := range got.Tables {
-		// Both databases add parentheses to partial index predicates. PostgreSQL
-		// also makes the implicit conversion from varchar to text explicit.
-		for _, index := range table.Indexes {
-			switch index.Where {
-			case "(email <> '')", "((email)::text <> ''::text)":
-				index.Where = "email <> ''"
-			}
-		}
-		for _, col := range table.Columns {
-			if col.Identity && strings.HasPrefix(col.Default, "nextval(") {
-				col.Default = ""
-			}
-			col.Default = strings.ToLower(strings.TrimSuffix(col.Default, "::character varying"))
-		}
+	conn, err := db.DB().Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer conn.Close()
+	want, err = d.Inspector.Canonical(ctx, d, conn, want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.Inspector.Inspect(ctx, d, conn, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Tables = slices.DeleteFunc(got.Tables, func(table *schema.Table) bool { return table.Name == "ant_migrations" })
+	schema.Reconcile(d, got, want)
 	plan, err := schema.Diff(got, want)
 	if err != nil {
 		t.Fatal(err)
@@ -214,5 +193,116 @@ func TestUpgradeFromBun(t *testing.T) {
 				t.Fatal("initial migration ran again")
 			}
 		})
+	}
+}
+
+func TestAntColumnTypesUpgrade(t *testing.T) {
+	t.Parallel()
+	for _, d := range []dialect.Dialect{sqlite.Dialect, postgres.Dialect} {
+		for _, history := range []string{"ant", "bun"} {
+			t.Run(d.Name()+"/"+history, func(t *testing.T) {
+				t.Parallel()
+				testAntColumnTypesUpgrade(t, d, history)
+			})
+		}
+	}
+}
+
+func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) {
+	t.Helper()
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	dsn := t.TempDir() + "/old.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
+	open := NewSQLite
+	if d.Name() == "postgres" {
+		dsn = storetest.Postgres(t, "darts_o_mat_ant_types_"+history)
+		open = NewPostgres
+	}
+	db, err := ant.Open[database](ctx, d, dsn)
+	check(err)
+	t.Cleanup(func() { db.Close() })
+	const conversion = "20261215000000"
+	cfg := migrate.Config{
+		Source: migrationSource("migrations/" + d.Name()),
+		Skip:   []string{conversion},
+	}
+	check(migrate.Up(ctx, db, cfg))
+	old := &Store{db: db}
+	alice := createAccount(t, old, "alice")
+	deleted := createAccount(t, old, "deleted")
+	_, err = ant.Raw[any](db, "DELETE FROM accounts WHERE id = ?", deleted.ID).Exec(ctx)
+	check(err)
+	g := game.Game{Settings: game.Settings{
+		Mode: game.ModeX01, Legs: 1, Sets: 1, RoundLimit: 100,
+		Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble},
+	}}
+	check(old.CreateGame(ctx, &g))
+	x, y := 12.25, -3.125
+	check(old.AddDart(ctx, &throw.Dart{GameID: g.ID, PlayerID: alice.PlayerID, X: &x, Y: &y}))
+	const duration = 1234567890 * time.Nanosecond
+	// Use the original on-disk units and leave leg_time NULL.
+	_, err = ant.Raw[any](db, `INSERT INTO game_stats (game_id, player_id, mode, won, game_time, points)
+		VALUES (?, ?, ?, ?, ?, ?)`, g.ID, alice.PlayerID, g.Mode, true, int64(duration), 501).Exec(ctx)
+	check(err)
+	if history == "bun" {
+		_, err := db.DB().ExecContext(ctx, `CREATE TABLE bun_migrations (name VARCHAR NOT NULL);
+			INSERT INTO bun_migrations (name) SELECT version FROM ant_migrations;
+			DROP TABLE ant_migrations;`)
+		check(err)
+	}
+	check(old.Close())
+
+	st, err := open(ctx, dsn)
+	check(err)
+	defer st.Close()
+	// The production startup path must be safe to repeat and record the conversion once.
+	check(migrateSchema(ctx, st.db))
+	applied, err := ant.Raw[int](st.db, "SELECT COUNT(*) FROM ant_migrations WHERE version = ?", conversion).First(ctx)
+	check(err)
+	if *applied != 1 {
+		t.Fatalf("conversion recorded %d times", *applied)
+	}
+	a, err := st.GetAccount(ctx, alice.ID)
+	check(err)
+	if a.Username != alice.Username || !a.CreatedAt.Equal(alice.CreatedAt) || !a.Admin {
+		t.Fatalf("account after conversion: %+v", a)
+	}
+	got, err := st.GetGame(ctx, g.ID)
+	check(err)
+	if rules, ok := got.Rules.(*x01.Settings); !ok || rules.StartScore != 501 || rules.OutMode != x01.OutModeDouble {
+		t.Fatalf("X01 settings after conversion: %+v", got.Rules)
+	}
+	darts, err := st.ListDarts(ctx, g.ID)
+	check(err)
+	if len(darts) != 1 || darts[0].X == nil || darts[0].Y == nil || *darts[0].X != x || *darts[0].Y != y {
+		t.Fatalf("dart positions after conversion: %+v", darts)
+	}
+	results, err := st.ListResults(ctx, []int64{alice.PlayerID})
+	check(err)
+	wantDuration := duration
+	if d.Name() == "postgres" {
+		wantDuration = duration.Truncate(time.Microsecond)
+	}
+	if len(results) != 1 || results[0].Points != 501 || results[0].GameTime != wantDuration {
+		t.Fatalf("results after conversion: %+v, want 501 points and %s", results, wantDuration)
+	}
+	recent, err := st.ListRecentResults(ctx, []int64{alice.PlayerID}, g.Mode, game.StandardDiscipline, 1)
+	check(err)
+	if !slices.Equal(results, recent) {
+		t.Fatalf("recent results after conversion: %+v, want %+v", recent, results)
+	}
+	query := "SELECT leg_time IS NULL FROM game_stats WHERE game_id = ? AND player_id = ?"
+	isNull, err := ant.Raw[bool](st.db, query, g.ID, alice.PlayerID).First(ctx)
+	check(err)
+	if !*isNull {
+		t.Fatal("leg_time lost its NULL value")
+	}
+	if next := createAccount(t, st, "next"); next.ID <= deleted.ID {
+		t.Fatalf("account ID %d reused a deleted ID", next.ID)
 	}
 }
