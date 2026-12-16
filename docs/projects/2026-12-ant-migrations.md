@@ -2,7 +2,7 @@
 
 **Goal** — Define the server schema in Go, generate reviewed SQL for SQLite and PostgreSQL, and let Ant check both databases for drift. Existing installations must keep their data and upgrade on startup without extra tools.
 
-The [store](../../internal/server/store/store.go) already uses Ant for queries and transactions. The [migration runner](../../internal/server/store/migrate.go) reads hand-written SQL from release directories and skips versions recorded by Bun. The [schema tests](../../internal/server/store/migrate_test.go) adjust types, defaults and index expressions before comparing the schemas. The steps below retire those adjustments where Ant can handle them directly.
+The [store](../../internal/server/store/store.go) uses Ant for queries and transactions. The [migration runner](../../internal/server/store/migrate.go) loads Ant's native migration directories and skips versions recorded by Bun. The [schema tests](../../internal/server/store/migrate_test.go) use Ant's `check` and `drift` commands.
 
 Start with the target schema. The statistics defaults can wait for the upstream fix. Keep each step independently reviewable and tick it off when its completion criteria hold for both databases.
 
@@ -75,13 +75,15 @@ The 30 existing versions per dialect retain their names in Ant's history and the
 
 ## 4. Replace the custom schema comparison
 
-- [ ] Run Ant's native `drift` check for both dialects in CI. Keep the four existing statistics defaults during the schema conversion. Until the deferred fix lands, use a temporary snapshot that retains those defaults if needed for drift checks. Also check that snapshots match the Go models so a missing migration cannot pass unnoticed.
-- [ ] Deliberately change a column, a default and an index in disposable databases. Confirm the checks report each mismatch, then remove the manual schema rewrites they supersede.
-- [ ] Retain coverage for legacy upgrades, restart safety, concurrent PostgreSQL startup, transaction rollback and mixed statistics batches.
-- [ ] Run `go test ./...` and `go vet ./...`. Follow the [server instructions](../../internal/server/AGENTS.md#testing) to enable the PostgreSQL tests on an isolated instance. Verify the server still builds with `CGO_ENABLED=0`.
-- [ ] Update the [database documentation](../../internal/server/AGENTS.md#database), the [server TODO](../../internal/server/TODO.md#technical) and the Nix dependency hash if dependencies changed.
+- [x] Run Ant's native `drift` check for both dialects in CI. Keep the four existing statistics defaults during the schema conversion. Until the deferred fix lands, use a temporary snapshot that retains those defaults if needed for drift checks. Also check that snapshots match the Go models so a missing migration cannot pass unnoticed.
+- [x] Deliberately change a column, a default and an index in disposable databases. Confirm the checks report each mismatch, then remove the manual schema rewrites they supersede.
+- [x] Retain coverage for legacy upgrades, restart safety, concurrent PostgreSQL startup, transaction rollback and mixed statistics batches.
+- [x] Run `go test ./...` and `go vet ./...`. Follow the [server instructions](../../internal/server/AGENTS.md#testing) to enable the PostgreSQL tests on an isolated instance. Verify the server still builds with `CGO_ENABLED=0`.
+- [x] Update the [database documentation](../../internal/server/AGENTS.md#database), the [server TODO](../../internal/server/TODO.md#technical) and the Nix dependency hash if dependencies changed.
 
 **Done when** both databases pass native drift checks and intentional discrepancies fail. Keep any unavoidable exception narrow and explain it where it is implemented.
+
+The existing CI test job runs both dialects through `go test ./...`. The tests check the committed snapshots against the Go models and check the migrated databases against those snapshots. For drift only, a copy of the snapshot carries the four deferred SQL defaults. The default expressions remain subject to drift detection.
 
 ## Deferred SQLite fix for statistics defaults
 

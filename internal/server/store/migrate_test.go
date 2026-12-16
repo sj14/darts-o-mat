@@ -1,9 +1,12 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,35 +24,94 @@ import (
 
 func TestSQLiteMigrationsMatchModels(t *testing.T) {
 	t.Parallel()
-	st, err := NewSQLite(t.Context(), ":memory:")
+	dsn := t.TempDir() + "/drift.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
+	st, err := NewSQLite(t.Context(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	checkSchema(t, st.db)
+	checkSchema(t, st.db, dsn)
 }
 
 func TestPostgresMigrationsMatchModels(t *testing.T) {
 	t.Parallel()
-	checkSchema(t, newPostgresDatabase(t, "darts_o_mat_schema").db)
+	dsn := storetest.Postgres(t, "darts_o_mat_schema")
+	st := openPostgres(t, dsn)
+	checkSchema(t, st.db, dsn)
 }
 
-func checkSchema(t *testing.T, db *database) {
+func checkSchema(t *testing.T, db *database, dsn string) {
 	t.Helper()
 	ctx := t.Context()
-	if err := migrateSchema(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	want, err := ant.SchemaOf[database](db.Dialect())
+	d := db.Dialect()
+	cfg, err := migrationConfig(d.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := db.Migrations()
-	if err != nil {
-		t.Fatal(err)
+	var out bytes.Buffer
+	cfg.Out = &out
+	cfg.DSN = dsn
+	if err := migrate.Run[database](ctx, d, []string{"check"}, cfg); err != nil {
+		t.Fatalf("check migrations: %v\n%s", err, &out)
 	}
-	// The SQLite bulk insert still writes these values explicitly (Ant #372).
-	for _, table := range want.Tables {
+
+	// Drift compares the live schema with the snapshot, including the defaults
+	// that still exist in SQL while Ant #372 prevents declaring them in Go.
+	cfg.Source = driftSource{Source: migrate.FS(cfg.FS)}
+	out.Reset()
+	if err := migrate.Run[database](ctx, d, []string{"drift"}, cfg); err != nil {
+		t.Fatalf("schema drift: %v\n%s", err, &out)
+	}
+
+	// Make one change of each kind and check that native drift reports all three.
+	changeDefault := "ALTER TABLE site_settings ALTER COLUMN registration SET DEFAULT false"
+	if d.Name() == "sqlite" {
+		changeDefault = `
+			ALTER TABLE site_settings RENAME TO previous_site_settings;
+			CREATE TABLE site_settings (
+				id INTEGER NOT NULL PRIMARY KEY,
+				registration BOOLEAN NOT NULL DEFAULT false,
+				captcha BOOLEAN NOT NULL DEFAULT true
+			);
+			INSERT INTO site_settings (id, registration, captcha)
+				SELECT id, registration, captcha FROM previous_site_settings;
+			DROP TABLE previous_site_settings;`
+	}
+	for _, query := range []string{
+		"ALTER TABLE players ADD COLUMN unexpected_column TEXT",
+		"DROP INDEX darts_game_id",
+		changeDefault,
+	} {
+		if _, err := db.DB().ExecContext(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	err = migrate.Run[database](ctx, d, []string{"drift"}, cfg)
+	if !errors.Is(err, migrate.ErrDrift) {
+		t.Fatalf("want schema drift, got %v\n%s", err, &out)
+	}
+	for _, want := range []string{"players.unexpected_column", "darts_game_id", "site_settings.registration"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("drift did not report %s:\n%s", want, &out)
+		}
+	}
+}
+
+type driftSource struct {
+	migrate.Source
+}
+
+func (s driftSource) Snapshot(ctx context.Context) ([]byte, error) {
+	data, err := s.Source.Snapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	snapshot, err := schema.Decode(data)
+	if err != nil {
+		return nil, err
+	}
+	for _, table := range snapshot.Tables {
 		switch table.Name {
 		case "game_stats":
 			table.Column("bots").Default = "false"
@@ -58,28 +120,7 @@ func checkSchema(t *testing.T, db *database) {
 			table.Column("discipline").Default = "''"
 		}
 	}
-	conn, err := db.DB().Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	want, err = d.Inspector.Canonical(ctx, d, conn, want)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := d.Inspector.Inspect(ctx, d, conn, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got.Tables = slices.DeleteFunc(got.Tables, func(table *schema.Table) bool { return table.Name == "ant_migrations" })
-	schema.Reconcile(d, got, want)
-	plan, err := schema.Diff(got, want)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, change := range plan.Changes {
-		t.Error(change)
-	}
+	return snapshot.Encode()
 }
 
 func TestMigrationsIgnoreCancel(t *testing.T) {
