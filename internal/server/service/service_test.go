@@ -664,7 +664,7 @@ func TestBoardWarnings(t *testing.T) {
 	}
 	missing := warning.CamerasMissing{Cameras: 3, Watching: 2}
 	grid := warning.GridMismatch{Camera: "cam2"}
-	if w := report(missing, grid); len(w) != 1 || !slices.Equal(warning.List(w[0].Warnings), warning.List{missing, grid}) || !pending() {
+	if w := report(missing, grid); len(w) != 1 || !slices.Equal(w[0].Warnings, warning.List{missing, grid}) || !pending() {
 		t.Errorf("two warnings: boards %+v; want Keller with both and a notification", w)
 	}
 	if report(missing, grid); pending() {

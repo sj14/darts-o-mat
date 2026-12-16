@@ -2,21 +2,83 @@ package store
 
 import (
 	"context"
+	"database/sql/driver"
+	"fmt"
 
+	"github.com/sj14/darts-o-mat/internal/common/warning"
 	"github.com/sj14/darts-o-mat/internal/server/domain/board"
 	"github.com/skudra-go/ant"
 )
 
+// boardRow reuses the board fields and maps only the warnings column separately.
+type boardRow struct {
+	board.Board
+	Warnings boardWarnings
+}
+
+func (boardRow) Configure(b *ant.ModelBuilder[boardRow]) {
+	b.Table("boards")
+	b.Column(&boardCols.Warnings).Type("VARCHAR").Nullable()
+}
+
+func (row boardRow) board() board.Board {
+	b := row.Board
+	b.Warnings = warning.List(row.Warnings)
+	return b
+}
+
+// Warnings stores the camera's JSON in a nullable text column.
+type boardWarnings warning.List
+
+func (w boardWarnings) Value() (driver.Value, error) {
+	if len(w) == 0 {
+		return nil, nil
+	}
+	data, err := warning.List(w).MarshalJSON()
+	return string(data), err
+}
+
+func (w *boardWarnings) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
+		*w = nil
+		return nil
+	case string:
+		return (*warning.List)(w).UnmarshalJSON([]byte(v))
+	case []byte:
+		return (*warning.List)(w).UnmarshalJSON(v)
+	default:
+		return fmt.Errorf("unexpected board warnings type %T", src)
+	}
+}
+
 func (store *Store) CreateBoard(ctx context.Context, b *board.Board) error {
-	return store.db.Boards.Insert(ctx, b)
+	row := boardRow{Board: *b, Warnings: boardWarnings(b.Warnings)}
+	if err := store.db.Boards.Insert(ctx, &row); err != nil {
+		return err
+	}
+	*b = row.board()
+	return nil
 }
 
 func (store *Store) ListBoards(ctx context.Context, accountID int64) ([]board.Board, error) {
-	return list(ctx, store.db.Boards.Where(ant.Eq(&boardCols.AccountID, accountID)).OrderBy(&boardCols.ID))
+	rows, err := list(ctx, store.db.Boards.Where(ant.Eq(&boardCols.AccountID, accountID)).OrderBy(&boardCols.ID))
+	if err != nil {
+		return nil, err
+	}
+	boards := make([]board.Board, len(rows))
+	for i, row := range rows {
+		boards[i] = row.board()
+	}
+	return boards, nil
 }
 
 func (store *Store) GetBoard(ctx context.Context, id int64) (board.Board, error) {
-	return one(store.db.Boards.Where(ant.Eq(&boardCols.ID, id)).First(ctx))
+	row, err := store.db.Boards.Find(ctx, id)
+	if err != nil {
+		return board.Board{}, notFound(err)
+	}
+	return row.board(), nil
 }
 
 // DeleteBoard deletes a board of the account, ErrNotFound if the account has no such board.
@@ -36,7 +98,7 @@ func (store *Store) DeleteBoard(ctx context.Context, accountID, id int64) error 
 
 // SetBoardWarnings stores the warnings of the board.
 func (store *Store) SetBoardWarnings(ctx context.Context, b board.Board) error {
-	_, err := store.db.Boards.Where(ant.Eq(&boardCols.ID, b.ID)).Update(ctx, ant.Set(&boardCols.Warnings, b.Warnings))
+	_, err := store.db.Boards.Where(ant.Eq(&boardCols.ID, b.ID)).Update(ctx, ant.Set(&boardCols.Warnings, boardWarnings(b.Warnings)))
 	return err
 }
 

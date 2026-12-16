@@ -34,7 +34,7 @@ type database struct {
 	Accounts          ant.Table[account.Account]
 	Sessions          ant.Table[account.Session]
 	Friendships       ant.Table[account.Friendship]
-	Boards            ant.Table[board.Board]
+	Boards            ant.Table[boardRow]
 	BoardTokens       ant.Table[board.Token]
 	Players           ant.Table[player.Player]
 	Ratings           ant.Table[player.Rating]
@@ -62,7 +62,7 @@ var (
 	accountCols          = ant.Fields[account.Account]()
 	sessionCols          = ant.Fields[account.Session]()
 	friendshipCols       = ant.Fields[account.Friendship]()
-	boardCols            = ant.Fields[board.Board]()
+	boardCols            = ant.Fields[boardRow]()
 	boardTokenCols       = ant.Fields[board.Token]()
 	playerCols           = ant.Fields[player.Player]()
 	ratingCols           = ant.Fields[player.Rating]()
