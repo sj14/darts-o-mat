@@ -104,7 +104,10 @@ func TestMigrationsIgnoreCancel(t *testing.T) {
 
 func checkHistory(t *testing.T, db *database) {
 	t.Helper()
-	cfg := migrate.Config{Source: migrationSource("migrations/" + db.Dialect().Name())}
+	cfg, err := migrationConfig(db.Dialect().Name())
+	if err != nil {
+		t.Fatal(err)
+	}
 	entries, err := migrate.Status(t.Context(), db, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +163,7 @@ func TestUpgradeFromBun(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer pool.Close()
-			initial, err := migrationFiles.ReadFile("migrations/" + engine + "/since-v0.0.1/20261022000000_initial.tx.up.sql")
+			initial, err := migrationFiles.ReadFile("migrations/" + engine + "/versions/20261022000000_initial.up.sql")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -229,10 +232,9 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	const columnTypes = "20261215000000"
 	const fillStats = "20261216000000"
 	const fillColorsAndNumbers = "20261216000001"
-	cfg := migrate.Config{
-		Source: migrationSource("migrations/" + d.Name()),
-		Skip:   []string{columnTypes, fillStats, fillColorsAndNumbers},
-	}
+	cfg, err := migrationConfig(d.Name())
+	check(err)
+	cfg.Skip = []string{columnTypes, fillStats, fillColorsAndNumbers}
 	check(migrate.Up(ctx, db, cfg))
 	old := &Store{db: db}
 	alice := createAccount(t, old, "alice")

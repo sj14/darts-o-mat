@@ -52,13 +52,13 @@ PostgreSQL must start with new connections for this upgrade. Stop all replicas a
 
 ## 3. Use Ant's migration layout and generator
 
-- [ ] Configure a separate migration directory and snapshot per dialect. Verify the layout with the pinned Ant version. Keep SQL and snapshots in version control and embed everything the server needs at startup.
-- [ ] Move existing files without changing their contents or version identities. Verify history recognition before removing the custom `migrationSource`. Defer squashing until upgrades from every supported version are covered.
-- [ ] Evaluate Ant's `baseline` for importing Bun history. Only baseline through a verified contiguous prefix of applied migrations. Keep the existing skip logic until an automatic, restart-safe replacement handles older installations.
-- [ ] Add a developer command such as `make migrations` that runs Ant's `diff` for both dialects. Keep hand-written data changes alongside the generated DDL.
-- [ ] Preserve PostgreSQL startup serialization, cancellation behavior and the single-process SQLite setup.
+- [x] Configure a separate migration directory and snapshot per dialect. Verify the layout with the pinned Ant version. Keep SQL and snapshots in version control and embed everything the server needs at startup.
+- [x] Move existing files without changing their contents or version identities. Verify history recognition before removing the custom `migrationSource`. Defer squashing until upgrades from every supported version are covered.
+- [x] Evaluate Ant's `baseline` for importing Bun history. It records every version up to the requested version, so it only fits a verified contiguous prefix. Server startup keeps using the individual versions listed in `bun_migrations`, which also handles gaps and needs no separate import.
+- [x] Add `make migrations NAME=describe_change` to run Ant's `diff` for both dialects. Keep hand-written data changes alongside the generated DDL.
+- [x] Preserve PostgreSQL startup serialization, cancellation behavior and the single-process SQLite setup.
 
-Proposed layout under `internal/server/store/migrations/`
+Layout under `internal/server/store/migrations/`
 
 ```text
 sqlite/versions/
@@ -70,6 +70,8 @@ postgres/versions/
 ```
 
 **Done when** one model edit generates both SQL files and snapshots, a second run produces no changes, and startup needs neither a migration CLI nor network access to download tools.
+
+The 30 existing versions per dialect retain their names in Ant's history and their SQL checksums. The filename suffix is now `.up.sql`. The two snapshots describe the Go models. The four defaults from the deferred SQLite fix still exist in live databases and remain outside the snapshots until the models can declare them.
 
 ## 4. Replace the custom schema comparison
 
