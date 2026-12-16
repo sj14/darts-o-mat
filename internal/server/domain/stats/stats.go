@@ -114,23 +114,6 @@ func (Result) Configure(b *ant.ModelBuilder[Result]) {
 	f := ant.Fields[Result]()
 	b.CompositeKey(ant.F(&f.GameID), ant.F(&f.PlayerID))
 	b.Index(&f.PlayerID).Name("game_stats_player_id")
-	b.Column(&f.Legs).Nullable()
-	b.Column(&f.Sets).Nullable()
-	b.Column(&f.BestLeg).Nullable()
-	b.Column(&f.GameTime).Nullable()
-	b.Column(&f.LegTime).Nullable()
-	b.Column(&f.TimedLegs).Nullable()
-	b.Column(&f.Darts).Nullable()
-	b.Column(&f.Points).Nullable()
-	b.Column(&f.HighestTurn).Nullable()
-	b.Column(&f.Checkout).Nullable()
-	b.Column(&f.Turns60).Nullable()
-	b.Column(&f.Turns100).Nullable()
-	b.Column(&f.Turns140).Nullable()
-	b.Column(&f.Turns170).Nullable()
-	b.Column(&f.Turns180).Nullable()
-	b.Column(&f.Hits).Nullable()
-	b.Column(&f.Marks).Nullable()
 }
 
 // Opponents narrows the statistics down to the games against people, without a bot (the

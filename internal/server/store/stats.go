@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"strings"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
@@ -20,7 +19,7 @@ func (store *Store) AddResults(ctx context.Context, results []stats.Result) erro
 // ListResults returns the stored results of the players.
 func (store *Store) ListResults(ctx context.Context, playerIDs []int64) ([]stats.Result, error) {
 	q := store.db.Results.Where(ant.In(&resultCols.PlayerID, playerIDs...)).OrderBy(&resultCols.GameID)
-	return readResults(ctx, q)
+	return list(ctx, q)
 }
 
 // ListRecentResults returns the stored results of the players in games of the mode and
@@ -29,49 +28,10 @@ func (store *Store) ListRecentResults(ctx context.Context, playerIDs []int64, mo
 	if len(playerIDs) == 0 {
 		return []stats.Result{}, nil
 	}
-	// FromRaw takes one argument per placeholder, unlike ant.Raw's slice expansion.
-	ids := strings.Repeat("?, ", len(playerIDs)-1) + "?"
-	args := make([]any, 0, len(playerIDs)+3)
-	for _, id := range playerIDs {
-		args = append(args, id)
-	}
-	args = append(args, mode, discipline, limit)
-	q := ant.FromRaw[stats.Result](store.db, `SELECT * FROM (
+	return ant.Raw[stats.Result](store.db, `SELECT * FROM (
 		SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY game_id DESC) AS n
-		FROM game_stats WHERE player_id IN (`+ids+`) AND mode = ? AND discipline = ?
-		) ranked WHERE n <= ?`, args...)
-	return readResults(ctx, q)
-}
-
-// Ant projections read NULL counters as zero. Older games have NULL for
-// statistics added after they were played or for times that were never recorded.
-func readResults(ctx context.Context, q *ant.Query[stats.Result]) ([]stats.Result, error) {
-	f := resultCols
-	return ant.Project[stats.Result](q,
-		ant.Into(&f.GameID, &f.GameID),
-		ant.Into(&f.PlayerID, &f.PlayerID),
-		ant.Into(&f.Mode, &f.Mode),
-		ant.Into(&f.Discipline, &f.Discipline),
-		ant.Into(&f.Won, &f.Won),
-		ant.Into(&f.Bots, &f.Bots),
-		ant.Into(&f.Legs, &f.Legs),
-		ant.Into(&f.Sets, &f.Sets),
-		ant.Into(&f.BestLeg, &f.BestLeg),
-		ant.Into(&f.GameTime, &f.GameTime),
-		ant.Into(&f.LegTime, &f.LegTime),
-		ant.Into(&f.TimedLegs, &f.TimedLegs),
-		ant.Into(&f.Darts, &f.Darts),
-		ant.Into(&f.Points, &f.Points),
-		ant.Into(&f.HighestTurn, &f.HighestTurn),
-		ant.Into(&f.Checkout, &f.Checkout),
-		ant.Into(&f.Turns60, &f.Turns60),
-		ant.Into(&f.Turns100, &f.Turns100),
-		ant.Into(&f.Turns140, &f.Turns140),
-		ant.Into(&f.Turns170, &f.Turns170),
-		ant.Into(&f.Turns180, &f.Turns180),
-		ant.Into(&f.Hits, &f.Hits),
-		ant.Into(&f.Marks, &f.Marks),
-	).All(ctx)
+		FROM game_stats WHERE player_id IN (?) AND mode = ? AND discipline = ?
+		) ranked WHERE n <= ?`, playerIDs, mode, discipline, limit).All(ctx)
 }
 
 // ListPositions returns where the cameras saw the player's most recent darts, at most

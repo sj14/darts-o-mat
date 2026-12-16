@@ -226,10 +226,11 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	db, err := ant.Open[database](ctx, d, dsn)
 	check(err)
 	t.Cleanup(func() { db.Close() })
-	const conversion = "20261215000000"
+	const columnTypes = "20261215000000"
+	const fillStats = "20261216000000"
 	cfg := migrate.Config{
 		Source: migrationSource("migrations/" + d.Name()),
-		Skip:   []string{conversion},
+		Skip:   []string{columnTypes, fillStats},
 	}
 	check(migrate.Up(ctx, db, cfg))
 	old := &Store{db: db}
@@ -254,6 +255,10 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 			INSERT INTO bun_migrations (name) SELECT version FROM ant_migrations;
 			DROP TABLE ant_migrations;`)
 		check(err)
+	} else {
+		// Ant installations may already have the column types migration recorded.
+		cfg.Skip = []string{fillStats}
+		check(migrate.Up(ctx, db, cfg))
 	}
 	check(old.Close())
 
@@ -262,10 +267,12 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	defer st.Close()
 	// The production startup path must be safe to repeat and record the conversion once.
 	check(migrateSchema(ctx, st.db))
-	applied, err := ant.Raw[int](st.db, "SELECT COUNT(*) FROM ant_migrations WHERE version = ?", conversion).First(ctx)
-	check(err)
-	if *applied != 1 {
-		t.Fatalf("conversion recorded %d times", *applied)
+	for _, version := range []string{columnTypes, fillStats} {
+		applied, err := ant.Raw[int](st.db, "SELECT COUNT(*) FROM ant_migrations WHERE version = ?", version).First(ctx)
+		check(err)
+		if *applied != 1 {
+			t.Fatalf("migration %s recorded %d times", version, *applied)
+		}
 	}
 	a, err := st.GetAccount(ctx, alice.ID)
 	check(err)
@@ -296,11 +303,8 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	if !slices.Equal(results, recent) {
 		t.Fatalf("recent results after conversion: %+v, want %+v", recent, results)
 	}
-	query := "SELECT leg_time IS NULL FROM game_stats WHERE game_id = ? AND player_id = ?"
-	isNull, err := ant.Raw[bool](st.db, query, g.ID, alice.PlayerID).First(ctx)
-	check(err)
-	if !*isNull {
-		t.Fatal("leg_time lost its NULL value")
+	if results[0].LegTime != 0 || results[0].Marks != 0 {
+		t.Fatalf("missing duration and marks should become zero: %+v", results[0])
 	}
 	if next := createAccount(t, st, "next"); next.ID <= deleted.ID {
 		t.Fatalf("account ID %d reused a deleted ID", next.ID)
