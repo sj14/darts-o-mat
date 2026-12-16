@@ -44,7 +44,7 @@ The draft conversions passed native drift on both disposable databases after reo
 
 **Done when** a fresh install and every supported upgrade path converge on the same schema with the expected data. Document any necessary deployment precautions before rollout.
 
-The paired `ant_column_types` migrations retain the existing SQL history and the four statistics defaults. The schema comparison uses Ant's canonical schema and reconciliation. The four defaults are the only model overrides still needed by that test. The `fill_missing_game_stats` migrations replace missing counters and durations with zero and make those columns required. Both statistics queries read directly into the Ant model.
+The paired `ant_column_types` migrations retain the existing SQL history and the four statistics defaults. The schema comparison uses Ant's canonical schema and reconciliation. The four defaults are the only model overrides still needed by that test. The `fill_missing_game_stats` migrations replace missing counters and durations with zero and make those columns required. Both statistics queries read directly into the Ant model. The player and dart migrations also make `players.color` and `darts.number` required. Missing colors use the empty string and missing numbers use zero, matching the models. Optional values with a distinct meaning, such as dart positions, remain nullable.
 
 Backup and restore were verified before the upgrade using disposable databases on both dialects. The fixtures covered partial Bun history, full Bun history and Ant history before the type conversion. SQLite used `VACUUM INTO`. PostgreSQL used `pg_dump` and restored into a separate database.
 

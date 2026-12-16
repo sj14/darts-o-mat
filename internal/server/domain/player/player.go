@@ -34,8 +34,6 @@ type Player struct {
 
 func (Player) Configure(b *ant.ModelBuilder[Player]) {
 	b.Table("players")
-	f := ant.Fields[Player]()
-	b.Column(&f.Color).Nullable()
 }
 
 // Deleted reports whether the player was deleted.

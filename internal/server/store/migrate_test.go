@@ -228,14 +228,18 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	t.Cleanup(func() { db.Close() })
 	const columnTypes = "20261215000000"
 	const fillStats = "20261216000000"
+	const fillColorsAndNumbers = "20261216000001"
 	cfg := migrate.Config{
 		Source: migrationSource("migrations/" + d.Name()),
-		Skip:   []string{columnTypes, fillStats},
+		Skip:   []string{columnTypes, fillStats, fillColorsAndNumbers},
 	}
 	check(migrate.Up(ctx, db, cfg))
 	old := &Store{db: db}
 	alice := createAccount(t, old, "alice")
 	deleted := createAccount(t, old, "deleted")
+	_, err = ant.Raw[any](db, "UPDATE players SET color = NULL WHERE id = ?", alice.PlayerID).Exec(ctx)
+	check(err)
+	check(old.SetPlayerColor(ctx, deleted.PlayerID, "red"))
 	_, err = ant.Raw[any](db, "DELETE FROM accounts WHERE id = ?", deleted.ID).Exec(ctx)
 	check(err)
 	g := game.Game{Settings: game.Settings{
@@ -244,7 +248,11 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	}}
 	check(old.CreateGame(ctx, &g))
 	x, y := 12.25, -3.125
-	check(old.AddDart(ctx, &throw.Dart{GameID: g.ID, PlayerID: alice.PlayerID, X: &x, Y: &y}))
+	dart := throw.Dart{GameID: g.ID, PlayerID: alice.PlayerID, X: &x, Y: &y}
+	check(old.AddDart(ctx, &dart))
+	_, err = ant.Raw[any](db, "UPDATE darts SET number = NULL WHERE id = ?", dart.ID).Exec(ctx)
+	check(err)
+	check(old.AddDart(ctx, &throw.Dart{GameID: g.ID, PlayerID: alice.PlayerID, Number: 20}))
 	const duration = 1234567890 * time.Nanosecond
 	// Use the original on-disk units and leave leg_time NULL.
 	_, err = ant.Raw[any](db, `INSERT INTO game_stats (game_id, player_id, mode, won, game_time, points)
@@ -256,8 +264,8 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 			DROP TABLE ant_migrations;`)
 		check(err)
 	} else {
-		// Ant installations may already have the column types migration recorded.
-		cfg.Skip = []string{fillStats}
+		// Ant installations may already have the types and statistics migrations recorded.
+		cfg.Skip = []string{fillColorsAndNumbers}
 		check(migrate.Up(ctx, db, cfg))
 	}
 	check(old.Close())
@@ -267,7 +275,7 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	defer st.Close()
 	// The production startup path must be safe to repeat and record the conversion once.
 	check(migrateSchema(ctx, st.db))
-	for _, version := range []string{columnTypes, fillStats} {
+	for _, version := range []string{columnTypes, fillStats, fillColorsAndNumbers} {
 		applied, err := ant.Raw[int](st.db, "SELECT COUNT(*) FROM ant_migrations WHERE version = ?", version).First(ctx)
 		check(err)
 		if *applied != 1 {
@@ -286,8 +294,13 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	}
 	darts, err := st.ListDarts(ctx, g.ID)
 	check(err)
-	if len(darts) != 1 || darts[0].X == nil || darts[0].Y == nil || *darts[0].X != x || *darts[0].Y != y {
+	if len(darts) != 2 || darts[0].Number != 0 || darts[1].Number != 20 || darts[0].X == nil || darts[0].Y == nil || *darts[0].X != x || *darts[0].Y != y {
 		t.Fatalf("dart positions after conversion: %+v", darts)
+	}
+	players, err := st.GetPlayers(ctx, []int64{alice.PlayerID, deleted.PlayerID})
+	check(err)
+	if len(players) != 2 || players[0].Color != "" || players[1].Color != "red" {
+		t.Fatalf("player colors after conversion: %+v", players)
 	}
 	results, err := st.ListResults(ctx, []int64{alice.PlayerID})
 	check(err)

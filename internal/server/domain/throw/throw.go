@@ -44,7 +44,6 @@ func (Dart) Configure(b *ant.ModelBuilder[Dart]) {
 	b.Table("darts")
 	f := ant.Fields[Dart]()
 	b.Index(&f.GameID).Name("darts_game_id")
-	b.Column(&f.Number).Nullable()
 }
 
 // IsDart reports whether the entry of a game's log is a dart, and not a takeout, a
