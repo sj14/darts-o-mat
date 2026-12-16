@@ -77,9 +77,9 @@ func (store *Store) ListAdmins(ctx context.Context) ([]account.Account, error) {
 
 // ListAccounts returns up to limit accounts, the newest first; with a search only those
 // whose username or email contains it.
-func (store *Store) ListAccounts(ctx context.Context, search string, limit int64) ([]account.Account, error) {
+func (store *Store) ListAccounts(ctx context.Context, search string, limit int) ([]account.Account, error) {
 	f := accountCols
-	q := store.db.Accounts.Query().OrderByDesc(&f.CreatedAt).OrderByDesc(&f.ID).Limit(int(limit))
+	q := store.db.Accounts.Query().OrderByDesc(&f.CreatedAt).OrderByDesc(&f.ID).Limit(limit)
 	if search != "" {
 		q = q.Where(ant.Or(ant.Contains(&f.Username, search), ant.Contains(&f.Email, search)))
 	}

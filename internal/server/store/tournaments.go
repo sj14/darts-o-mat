@@ -74,10 +74,10 @@ func (store *Store) GetTournament(ctx context.Context, id int64) (tournament.Tou
 
 // ListTournaments returns the tournaments with a player of the account (its own player
 // or one of its guests), newest first. A limit of 0 returns all of them.
-func (store *Store) ListTournaments(ctx context.Context, accountID, playerID int64, limit int64) ([]tournament.Tournament, error) {
+func (store *Store) ListTournaments(ctx context.Context, accountID, playerID int64, limit int) ([]tournament.Tournament, error) {
 	q := store.db.Tournaments.Where(store.tournamentsOf(accountID, playerID)).OrderByDesc(&tournamentCols.ID)
 	if limit > 0 {
-		q = q.Limit(int(limit))
+		q = q.Limit(limit)
 	}
 	return store.scanTournaments(ctx, q)
 }

@@ -108,10 +108,10 @@ func (store *Store) GetRematch(ctx context.Context, gameID int64) (game.Game, er
 
 // ListGames returns the most recent games with a player of the account (its own player
 // or one of its guests), newest first. A limit of 0 returns all of them.
-func (store *Store) ListGames(ctx context.Context, accountID, playerID int64, limit int64) ([]game.Game, error) {
+func (store *Store) ListGames(ctx context.Context, accountID, playerID int64, limit int) ([]game.Game, error) {
 	q := store.db.Games.Where(store.gamesOf(accountID, playerID)).OrderByDesc(&gameCols.ID)
 	if limit > 0 {
-		q = q.Limit(int(limit))
+		q = q.Limit(limit)
 	}
 	return store.scanGames(ctx, q)
 }
