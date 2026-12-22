@@ -19,10 +19,36 @@ import (
 	"github.com/sj14/htmlements/htmx"
 )
 
-// gameHistory lists visits newest first. Only the score columns vary by mode.
-func gameHistory(ctx context.Context, v service.GameView) m.Component {
+const historyPageSize = 25
+
+// GameHistory replaces just the history. Count visits from the start of
+// the game so a new throw doesn't move the boundary between older pages.
+// An absent cursor or one that reaches the latest visit resumes live updates.
+func GameHistory(ctx context.Context, v service.GameView, end int) m.Component {
+	return gameHistory(ctx, v, end, historyPageSize, false)
+}
+
+func gameHistory(ctx context.Context, v service.GameView, end, size int, preserve bool) m.Component {
+	var total int
+	switch st := v.State.(type) {
+	case x01.State:
+		total = len(st.Turns)
+	case targetGame:
+		total = st.TurnCount()
+	case cricket.State:
+		total = len(st.Turns)
+	case freethrow.State:
+		total = len(st.Turns)
+	}
+	if total == 0 {
+		return m.Fragment()
+	}
+	if end <= 0 || end >= total || total <= size {
+		end = total
+	}
+	start := max(0, end-size)
 	texts := T(ctx)
-	var rows []m.Component
+	rows := make([]m.Component, 0, end-start)
 	var scores []string
 	var lastSet, lastLeg int
 	showLegs := v.Game.Mode != game.ModeFreeThrow && (v.Game.Legs > 1 || v.Game.Sets > 1)
@@ -43,8 +69,7 @@ func gameHistory(ctx context.Context, v service.GameView) m.Component {
 	switch st := v.State.(type) {
 	case x01.State:
 		scores = []string{texts.Points(), texts.Remaining()}
-		rows = make([]m.Component, 0, len(st.Turns))
-		for _, tr := range slices.Backward(st.Turns) {
+		for _, tr := range slices.Backward(st.Turns[start:end]) {
 			points, rest := x01HistoryScore(texts, tr)
 			addVisit(tr.Visit,
 				h.Td{Class: "py-2 text-right"}.With(points),
@@ -58,8 +83,7 @@ func gameHistory(ctx context.Context, v service.GameView) m.Component {
 			heading = texts.Points()
 		}
 		scores = []string{heading, texts.Target()}
-		rows = make([]m.Component, 0, st.TurnCount())
-		for i := st.TurnCount() - 1; i >= 0; i-- {
+		for i := end - 1; i >= start; i-- {
 			tr := st.TargetTurn(i)
 			addVisit(tr.Visit,
 				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(targetVisitScore(tr, shanghai))},
@@ -74,8 +98,7 @@ func gameHistory(ctx context.Context, v service.GameView) m.Component {
 			heading = texts.PointsGiven()
 		}
 		scores = []string{texts.Marks(), heading}
-		rows = make([]m.Component, 0, len(st.Turns))
-		for _, tr := range slices.Backward(st.Turns) {
+		for _, tr := range slices.Backward(st.Turns[start:end]) {
 			addVisit(tr.Visit,
 				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(sum(tr.Marks))},
 				h.Td{Class: "py-2 text-right"}.With(h.Span{
@@ -85,18 +108,62 @@ func gameHistory(ctx context.Context, v service.GameView) m.Component {
 			)
 		}
 	case freethrow.State:
-		rows = make([]m.Component, 0, len(st.Turns))
-		for _, tr := range slices.Backward(st.Turns) {
+		for _, tr := range slices.Backward(st.Turns[start:end]) {
 			addVisit(tr.Visit)
 		}
 	}
-	if len(rows) == 0 {
-		return m.Fragment()
+	if total <= size {
+		return historyPanel(texts, rows, nil, scores...)
 	}
-	return historyPanel(texts, rows, scores...)
+	controls := historyControls(texts, v, start, end, total, size)
+	panel := historyPanel(texts, rows, controls, scores...)
+	history := h.Div{ID: "history"}
+	if end < total {
+		return history.With(h.Div{ID: "history-archive", Class: "peer"}.With(panel))
+	}
+	if !preserve {
+		return history.With(panel)
+	}
+	// A board swap keeps an older page in place. Only show the fresh
+	// history if there was no archive to preserve. Explicit navigation
+	// replaces #history without this placeholder, releasing the archive.
+	return history.With(
+		h.Div{ID: "history-archive", Class: "peer", Ext: htmx.Attrs{Preserve: "true"}},
+		h.Div{Class: "hidden peer-empty:block"}.With(panel),
+	)
 }
 
-func historyPanel(t Texts, rows []m.Component, scores ...string) m.Component {
+func historyControls(texts Texts, v service.GameView, start, end, total, size int) []m.Component {
+	button := func(cursor int, label string) h.Button {
+		url := gameURL(v.Game.ID, "/history")
+		if cursor < total {
+			url += "?end=" + strconv.Itoa(cursor)
+		}
+		return h.Button{
+			Type: h.ButtonButton, Class: h.Classes(btnSecondary, btnSmall), Text: label,
+			Ext: htmx.Attrs{
+				Get:    url,
+				Target: "#history",
+				Swap:   htmx.OuterHTML,
+				Sync:   "#history:drop",
+			},
+		}
+	}
+	var controls []m.Component
+	if start > 0 {
+		controls = append(controls, button(start, "← "+texts.OlderVisits()))
+	}
+	if end < total {
+		newer := button(end+size, texts.NewerVisits()+" →")
+		newer.Class += " ml-auto"
+		controls = append(controls, newer)
+	} else if !v.Completed && !v.Game.Aborted() {
+		controls = append(controls, h.Span{Class: "text-sm text-emerald-300", Text: "● " + texts.Live()})
+	}
+	return controls
+}
+
+func historyPanel(t Texts, rows, controls []m.Component, scores ...string) m.Component {
 	headings := []m.Component{
 		h.Th{Class: "py-2 font-semibold", Text: t.Round()},
 		h.Th{Class: "py-2 font-semibold", Text: t.Player()},
@@ -105,12 +172,17 @@ func historyPanel(t Texts, rows []m.Component, scores ...string) m.Component {
 	for _, score := range scores {
 		headings = append(headings, h.Th{Class: "py-2 text-right font-semibold", Text: score})
 	}
+	var nav m.Component = m.Fragment()
+	if len(controls) > 0 {
+		nav = h.Div{Class: "mt-3 flex items-center justify-between gap-3"}.With(controls...)
+	}
 	return panelSection("mt-6").With(
 		h.H2{Class: "mb-3 font-display text-2xl font-extrabold uppercase tracking-wide text-board-cream", Text: t.History()},
 		h.Div{Class: "overflow-x-auto"}.With(h.Table{Class: "w-full text-sm tabular-nums"}.With(
 			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(h.Tr{}.With(headings...)),
 			h.Tbody{Class: "divide-y divide-white/5"}.With(rows...),
 		)),
+		nav,
 	)
 }
 

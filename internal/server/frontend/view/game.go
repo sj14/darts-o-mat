@@ -37,18 +37,18 @@ func Board(v service.GameView, errMsg string) m.Component {
 	if !v.Started && !v.Game.Aborted() {
 		return lobby(v, errMsg)
 	} else {
-		return scores(v, errMsg, nil, false)
+		return scores(v, errMsg, nil, false, historyPageSize)
 	}
 }
 
 // BoardEditing is the board with the keypad correcting an earlier dart.
 func BoardEditing(v service.GameView, errMsg string, dart throw.Dart) m.Component {
-	return scores(v, errMsg, &dart, false)
+	return scores(v, errMsg, &dart, false, historyPageSize)
 }
 
 // BoardAdding is the board with the keypad to enter a dart the cameras missed.
 func BoardAdding(v service.GameView, errMsg string) m.Component {
-	return scores(v, errMsg, nil, true)
+	return scores(v, errMsg, nil, true, historyPageSize)
 }
 
 // gameTitle is the heading of the game with what belongs to it right now: the board, the
@@ -298,7 +298,7 @@ func buttonIcon(path string) m.Component {
 	)
 }
 
-func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool) m.Component {
+func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool, historySize int) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
 		t := T(ctx)
 		p := progressOf(v)
@@ -394,7 +394,7 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool)
 					visitScoreView(t, v, p),
 				),
 			),
-			gameHistory(ctx, v),
+			gameHistory(ctx, v, 0, historySize, editing == nil),
 			gameStats(ctx, v),
 		)
 	})

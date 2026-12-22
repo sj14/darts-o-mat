@@ -117,12 +117,35 @@ row construction ran inside rendering, so the latter percentage alone is
 not comparable. Opening anchors accounts for 41% and `mayEditDart` for 3.8%
 (cumulative, overlapping). Start step 3 with editable dart links.
 
-### Recommended follow-up: paginate long game histories
+### Inline history pagination
 
 The [game controller](../../internal/server/frontend/controller/games.go)
-renders the board after a throw and on SSE updates. That includes all visits
-in [gameHistory](../../internal/server/frontend/view/game_history.go), even
-when nobody is looking at the oldest darts.
+renders the board after a throw and on SSE updates.
+[gameHistory](../../internal/server/frontend/view/game_history.go) builds
+only the latest 25 visits in all four modes. Short games need no navigation.
+Replay, statistics, permissions and exports still use the full log.
+
+`GET /games/{id}/history?end=N` returns just the history through visit N,
+counted from the start of the game. New throws do not shift an older page.
+The first visible visit of a leg gets its heading even at a page boundary.
+“Newer” on the page before the latest one omits the cursor and resumes live
+updates. An out-of-range cursor after undo also returns the latest page.
+
+During board swaps `hx-preserve` keeps the older page in `#history-archive`.
+The latest table is visible only when that slot is empty. The snapshot can
+be stale after a correction; each navigation reloads the authorized view
+and editing a dart checks permissions again and returns to live history.
+
+`BenchmarkTargetGames` retains `render` for full histories and `paged` for
+the production board. Medians of three runs (350 ms, one CPU, 100 rounds,
+two players, local htmlements `428bd9a`), including navigation:
+
+| Discipline | Full → paged, ms | Allocated bytes/render | Allocs/render |
+|---|---:|---:|---:|
+| Around the Clock | 3.60 → 0.74 | 1,392,714 → 271,412 | 11,691 → 2,331 |
+| Segment training | 3.87 → 0.72 | 1,390,203 → 271,317 | 11,655 → 2,327 |
+
+#### Initial estimate without navigation
 
 An overlay on `c9114dd` with the pinned library built only the latest 25 of
 200 visits. The game state, statistics and dart log stayed complete. Medians
@@ -133,23 +156,9 @@ of three alternating runs (500 ms, one CPU, 100 rounds, two players):
 | Around the Clock | 7.15 → 1.28 | 203,920 → 42,601 | 1,843,137 → 326,063 |
 | Segment training | 7.07 → 1.26 | 203,516 → 42,605 | 1,840,252 → 325,982 |
 
-This estimates the potential saving, not a finished pager. It excludes
-controls, requests for older pages, compression and network time. Keep
-the full-history benchmark for comparing renderers; add a separate paged
-case when implementing this.
-
-- [ ] Start with the latest 25 **visits**, not 25 darts. Apply the limit
-  before building rows in all four modes. Hide navigation for short games.
-- [ ] Offer older and newer visits with a stable boundary so an incoming
-  dart cannot shift an older page. Keep the current board live and preserve
-  the reader's place when HTMX or SSE replaces it. Provide a way back to
-  the live history. Avoid rebuilding older pages on every board update.
-- [ ] Keep leg and set headings at page boundaries. Test incomplete turns,
-  corrections, undo, reconnects and access to older darts. Recheck permissions
-  server-side on each request. Keep replay, statistics and exports complete.
-
-Evaluate this independently of library changes. The friend list is much
-smaller in the measured workloads; there is no evidence yet for paging it.
+This estimate excludes controls, requests for older pages, compression and
+network time. The friend list is much smaller in the measured workloads;
+there is no evidence yet for paging it.
 
 ## 3. Isolate remaining library costs
 
@@ -185,11 +194,25 @@ early without turns. None explains the cost of 200 visible visits.
 
 ## 4. Address game-log lookup separately
 
-- [ ] [mayEditDart](../../internal/server/frontend/view/helpers.go) searches
-  the log by ID for each dart. Measure passing an existing index or building
-  one lookup per render. Keep `GameView.MayEdit` authoritative and cover
-  takeouts, missing IDs, bots, other players and completed games. Compare
-  short and long histories before retaining an index.
-- [ ] Repeat the final comparison against templ (`e530ff6`) with the same
-  inputs, CPU count and toolchain. Record time, bytes and allocations for
-  both disciplines and both history lengths.
+- [x] Measure a per-history ID index for
+  [mayEditDart](../../internal/server/frontend/view/helpers.go). Visits
+  carry dart IDs, not log positions. A temporary map passed positions to
+  `GameView.MayEdit`. At 100 rounds it took 5.58 ms in both disciplines,
+  saving only 2–3% while adding 18.5 KB and four allocations per render.
+  At two rounds timings barely changed. Keep the existing lookup and
+  with at most 25 visible visits per page.
+- [x] Compare full boards with templ `e530ff6` using identical
+  `BenchmarkTargetGames` source, Go 1.27.4, one CPU, 300 ms, medians of
+  five runs alternating order. Workspace: `c9114dd` with htmlements
+  `428bd9a`, no index. The pinned dependency still needs updating.
+
+| Render | Time, templ → htmlements | B/op | Allocs/op |
+|---|---:|---:|---:|
+| Clock, 2 rounds | 327 → 533 µs | 58,662 → 136,220 | 966 → 1,206 |
+| Clock, 100 rounds | 5.06 → 5.75 ms | 1,000,463 → 1,393,214 | 14,783 → 11,694 |
+| Segment, 2 rounds | 321 → 518 µs | 58,335 → 133,729 | 950 → 1,170 |
+| Segment, 100 rounds | 5.04 → 5.72 ms | 1,000,144 → 1,390,703 | 14,767 → 11,658 |
+
+Separate 3 s Clock profile at 100 rounds: `gameHistory` 50%, `Tbody.Render`
+36%, `mayEditDart` 6.6% of CPU samples (cumulative, overlapping). `dartLink`
+and the visit builder directly allocate 25% and 17% of bytes respectively.
