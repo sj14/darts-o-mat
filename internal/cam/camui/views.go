@@ -210,71 +210,69 @@ func statusText(t Texts, s camapp.Status) string {
 
 // layout is the frame of every page; board is the one the page belongs to, whose pages
 // the navigation leads to.
-func layout(title string, board int, content m.Component) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var release m.Component = m.Fragment()
-		if v, ok := update.Available(); ok {
-			release = h.A{
-				Href:   buildinfo.ProjectURL + "/releases/latest",
-				Class:  "ml-3 font-semibold text-amber-300 hover:text-amber-200",
-				Target: "_blank",
-				Rel:    "noopener",
-				Text:   t.NewVersion(v),
-			}
+func layout(ctx context.Context, title string, board int, content m.Component) m.Component {
+	t := T(ctx)
+	var release m.Component = m.Fragment()
+	if v, ok := update.Available(); ok {
+		release = h.A{
+			Href:   buildinfo.ProjectURL + "/releases/latest",
+			Class:  "ml-3 font-semibold text-amber-300 hover:text-amber-200",
+			Target: "_blank",
+			Rel:    "noopener",
+			Text:   t.NewVersion(v),
 		}
-		return m.Fragment(
-			h.Doctype(),
-			h.HTML{Lang: string(i18n.From(ctx)), Class: "dark"}.With(
-				h.Head{}.With(
-					h.Meta{Charset: "utf-8"},
-					h.Meta{Name: "viewport", Content: "width=device-width, initial-scale=1"},
-					h.Title{Text: title + " · darts-o-cam"},
-					h.Link{Rel: "icon", Href: "/static/favicon.svg", Type: "image/svg+xml"},
-					h.Link{Rel: "stylesheet", Href: "/static/tailwind.css"},
-					h.Script{Src: "/static/htmx.min.js"},
-					h.Script{Src: "/static/htmx-ext-sse.min.js"},
-					h.Script{Src: "/static/calibration.js", Defer: true},
+	}
+	return m.Fragment(
+		h.Doctype(),
+		h.HTML{Lang: string(i18n.From(ctx)), Class: "dark"}.With(
+			h.Head{}.With(
+				h.Meta{Charset: "utf-8"},
+				h.Meta{Name: "viewport", Content: "width=device-width, initial-scale=1"},
+				h.Title{Text: title + " · darts-o-cam"},
+				h.Link{Rel: "icon", Href: "/static/favicon.svg", Type: "image/svg+xml"},
+				h.Link{Rel: "stylesheet", Href: "/static/tailwind.css"},
+				h.Script{Src: "/static/htmx.min.js"},
+				h.Script{Src: "/static/htmx-ext-sse.min.js"},
+				h.Script{Src: "/static/calibration.js", Defer: true},
+			),
+			h.Body{Class: "min-h-screen text-white antialiased"}.With(
+				h.Header{Class: "border-b border-white/10 bg-pub-950/80"}.With(
+					h.Div{Class: "mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3"}.With(
+						h.A{Href: "/", Class: "font-display text-2xl font-extrabold uppercase tracking-wide"}.With(
+							h.Text("📷 darts"),
+							h.Span{Class: "text-board-red", Text: "-o-"},
+							h.Text("cam"),
+						),
+						h.Nav{Class: "flex flex-wrap items-center gap-1 text-sm font-semibold"}.With(
+							h.A{
+								Href:  boardURL(board),
+								Class: "rounded-lg px-3 py-1.5 text-white/70 hover:bg-white/10 hover:text-white",
+								Text:  t.NavCameras(),
+							},
+							h.A{
+								Href:  devicesURL(board),
+								Class: "rounded-lg px-3 py-1.5 text-white/70 hover:bg-white/10 hover:text-white",
+								Text:  t.NavAddCamera(),
+							},
+							h.A{
+								Href:  boardActionURL(board, "settings"),
+								Class: "rounded-lg px-3 py-1.5 text-white/70 hover:bg-white/10 hover:text-white",
+								Text:  t.NavSettings(),
+							},
+						),
+					),
 				),
-				h.Body{Class: "min-h-screen text-white antialiased"}.With(
-					h.Header{Class: "border-b border-white/10 bg-pub-950/80"}.With(
-						h.Div{Class: "mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3"}.With(
-							h.A{Href: "/", Class: "font-display text-2xl font-extrabold uppercase tracking-wide"}.With(
-								h.Text("📷 darts"),
-								h.Span{Class: "text-board-red", Text: "-o-"},
-								h.Text("cam"),
-							),
-							h.Nav{Class: "flex flex-wrap items-center gap-1 text-sm font-semibold"}.With(
-								h.A{
-									Href:  boardURL(board),
-									Class: "rounded-lg px-3 py-1.5 text-white/70 hover:bg-white/10 hover:text-white",
-									Text:  t.NavCameras(),
-								},
-								h.A{
-									Href:  devicesURL(board),
-									Class: "rounded-lg px-3 py-1.5 text-white/70 hover:bg-white/10 hover:text-white",
-									Text:  t.NavAddCamera(),
-								},
-								h.A{
-									Href:  boardActionURL(board, "settings"),
-									Class: "rounded-lg px-3 py-1.5 text-white/70 hover:bg-white/10 hover:text-white",
-									Text:  t.NavSettings(),
-								},
-							),
-						),
+				h.Main{Class: "mx-auto max-w-6xl px-4 py-6 pb-16"}.With(content),
+				h.Footer{Class: "mx-auto max-w-6xl px-4 pb-8 text-center text-xs text-white/40"}.With(
+					h.A{Href: buildinfo.ProjectURL, Class: "hover:text-white/70", Target: "_blank", Rel: "noopener"}.With(
+						h.Text("darts-o-cam "),
+						h.Text(buildinfo.Version()),
 					),
-					h.Main{Class: "mx-auto max-w-6xl px-4 py-6 pb-16"}.With(content),
-					h.Footer{Class: "mx-auto max-w-6xl px-4 pb-8 text-center text-xs text-white/40"}.With(
-						h.A{Href: buildinfo.ProjectURL, Class: "hover:text-white/70", Target: "_blank", Rel: "noopener"}.With(
-							h.Text("darts-o-cam "),
-							h.Text(buildinfo.Version()),
-						),
-						release,
-					),
+					release,
 				),
 			),
-		)
-	})
+		),
+	)
 }
 
 func title(text string) m.Component {
@@ -306,15 +304,13 @@ func badge(text, colors string) m.Component {
 	}
 }
 
-func backLink(href string) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		return h.P{Class: "mt-6"}.With(
-			h.A{Href: href, Class: linkClass}.With(
-				h.Text("← "),
-				h.Text(T(ctx).Back()),
-			),
-		)
-	})
+func backLink(t Texts, href string) m.Component {
+	return h.P{Class: "mt-6"}.With(
+		h.A{Href: href, Class: linkClass}.With(
+			h.Text("← "),
+			h.Text(t.Back()),
+		),
+	)
 }
 
 // boardTabs switches between the boards; with only one there is nothing to choose.
@@ -368,10 +364,6 @@ func Overview(model OverviewModel) m.Component {
 				h.Text(t.NotConnectedAfter()),
 			)
 		}
-		var slowJPEG m.Component = m.Fragment()
-		if model.SlowJPEG {
-			slowJPEG = notice(t.SlowJPEG(), "border-amber-400/50 bg-amber-400/10 text-amber-200")
-		}
 		var cameraList m.Component
 		if len(model.Cameras) == 0 {
 			cameraList = notice(t.NoCameras(), "border-amber-400/50 bg-amber-400/10 text-amber-200")
@@ -395,7 +387,7 @@ func Overview(model OverviewModel) m.Component {
 			)
 		}
 		// The list swaps itself whenever darts-o-cam detects something (Server-Sent Events).
-		return layout(t.NavCameras(), model.Current, m.Fragment(
+		return layout(ctx, t.NavCameras(), model.Current, m.Fragment(
 			boardTabs(model.Boards, model.Current, ""),
 			title(t.NavCameras()),
 			errorAlert(model.Error),
@@ -412,7 +404,7 @@ func Overview(model OverviewModel) m.Component {
 				),
 				reporting,
 			),
-			slowJPEG,
+			m.If(model.SlowJPEG, notice(t.SlowJPEG(), "border-amber-400/50 bg-amber-400/10 text-amber-200")),
 			cameraList,
 			h.Div{Class: "grid gap-6 md:grid-cols-2"}.With(m.For(model.Cameras, func(c CameraModel) m.Component { return cameraCard(t, c) })),
 			sectionTitle(t.LatestDetections()),
@@ -422,7 +414,7 @@ func Overview(model OverviewModel) m.Component {
 					htmx.SSE{Connect: boardActionURL(model.Current, "events/stream"), Swap: "events"},
 				),
 			}.With(
-				eventList(model.Events),
+				eventList(t, model.Events),
 			),
 			h.P{Class: "mt-8 text-sm text-white/40", Text: t.ConfigHint(model.Dir)},
 		))
@@ -444,27 +436,11 @@ func cameraCard(t Texts, c CameraModel) m.Component {
 	var calibration m.Component
 	if c.Calibrated {
 		calibration = h.Span{Class: "flex items-center gap-2"}.With(
-			h.Span{Class: "text-sm text-white/40", Title: t.PixelsPerMM()}.With(
-				h.Text(c.Scale),
-				h.Text(" "),
-				h.Text("px/mm"),
-			),
+			h.Span{Class: "text-sm text-white/40", Title: t.PixelsPerMM(), Text: c.Scale + " px/mm"},
 			badge(t.Calibrated(), "bg-board-green/25 text-emerald-300"),
 		)
 	} else {
 		calibration = badge(t.NotCalibrated(), "bg-amber-400/20 text-amber-300")
-	}
-	var problem m.Component = m.Fragment()
-	if c.Problem != "" {
-		problem = h.P{Class: "text-sm text-red-300", Text: c.Problem}
-	}
-	var small m.Component = m.Fragment()
-	if c.Small {
-		small = h.P{Class: "text-sm text-amber-300", Text: t.SmallFrames(c.Size)}
-	}
-	var otherSize m.Component = m.Fragment()
-	if c.OtherSize != "" {
-		otherSize = h.P{Class: "text-sm text-amber-300", Text: t.CalibratedForOtherSize(c.OtherSize)}
 	}
 	var actions m.Component = m.Fragment()
 	if c.Open {
@@ -500,9 +476,9 @@ func cameraCard(t Texts, c CameraModel) m.Component {
 				),
 				calibration,
 			),
-			problem,
-			small,
-			otherSize,
+			m.If(c.Problem != "", h.P{Class: "text-sm text-red-300", Text: c.Problem}),
+			m.If(c.Small, h.P{Class: "text-sm text-amber-300", Text: t.SmallFrames(c.Size)}),
+			m.If(c.OtherSize != "", h.P{Class: "text-sm text-amber-300", Text: t.CalibratedForOtherSize(c.OtherSize)}),
 			h.Div{Class: "flex flex-wrap gap-2"}.With(
 				actions,
 				h.A{Href: camURL(c.Name, "/remove"), Class: btnDanger, Text: t.Remove()},
@@ -512,61 +488,55 @@ func cameraCard(t Texts, c CameraModel) m.Component {
 }
 
 // eventList is the list of the latest detections, newest first.
-func eventList(events []EventModel) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		if len(events) == 0 {
-			return h.P{Class: "text-white/50", Text: t.NoEvents()}
-		} else {
-			var items []m.Component
-			for _, e := range events {
-				var linkText m.Component
-				if e.Takeout {
-					linkText = h.Span{Class: "text-white/50", Text: t.DartsPulledOut()}
-				} else {
-					linkText = h.Span{}.With(
-						h.Span{Class: "font-display text-2xl font-extrabold", Text: e.Label},
-						h.Text(" "),
-						h.Span{Class: "text-sm text-white/40", Text: t.NCameras(len(e.Cameras))},
-					)
-				}
-				items = append(items, h.Li{}.With(
-					h.A{
-						Href:  "/event/" + strconv.Itoa(e.ID),
-						Class: "flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 transition hover:bg-white/5",
-					}.With(
-						h.Span{Class: "tabular-nums text-white/50", Text: e.Time},
-						linkText,
-						reportResult(e),
-					),
-				))
+func eventList(t Texts, events []EventModel) m.Component {
+	if len(events) == 0 {
+		return h.P{Class: "text-white/50", Text: t.NoEvents()}
+	} else {
+		var items []m.Component
+		for _, e := range events {
+			var linkText m.Component
+			if e.Takeout {
+				linkText = h.Span{Class: "text-white/50", Text: t.DartsPulledOut()}
+			} else {
+				linkText = h.Span{}.With(
+					h.Span{Class: "font-display text-2xl font-extrabold", Text: e.Label},
+					h.Text(" "),
+					h.Span{Class: "text-sm text-white/40", Text: t.NCameras(len(e.Cameras))},
+				)
 			}
-			return h.Ul{Class: "flex flex-col gap-1"}.With(items...)
+			items = append(items, h.Li{}.With(
+				h.A{
+					Href:  "/event/" + strconv.Itoa(e.ID),
+					Class: "flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 transition hover:bg-white/5",
+				}.With(
+					h.Span{Class: "tabular-nums text-white/50", Text: e.Time},
+					linkText,
+					reportResult(t, e),
+				),
+			))
 		}
-	})
+		return h.Ul{Class: "flex flex-col gap-1"}.With(items...)
+	}
 }
 
 // reportResult shows what the server did with a detection.
-func reportResult(e EventModel) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		if e.Sending && e.ReportErr != "" {
-			return h.Span{Class: "text-sm text-amber-300", Text: t.Resending(e.ReportErr)}
-		} else if e.Sending {
-			return h.Span{Class: "text-sm text-white/50", Text: t.Sending()}
-		} else if e.ReportErr != "" {
-			return h.Span{Class: "text-sm text-red-300", Text: t.NotReported(e.ReportErr)}
-		} else if e.Game != 0 {
-			return h.Span{Class: "text-sm text-emerald-300", Text: t.ReportedInGame(strconv.FormatInt(e.Game, 10))}
-		}
-		return m.Fragment()
-	})
+func reportResult(t Texts, e EventModel) m.Component {
+	if e.Sending && e.ReportErr != "" {
+		return h.Span{Class: "text-sm text-amber-300", Text: t.Resending(e.ReportErr)}
+	} else if e.Sending {
+		return h.Span{Class: "text-sm text-white/50", Text: t.Sending()}
+	} else if e.ReportErr != "" {
+		return h.Span{Class: "text-sm text-red-300", Text: t.NotReported(e.ReportErr)}
+	} else if e.Game != 0 {
+		return h.Span{Class: "text-sm text-emerald-300", Text: t.ReportedInGame(strconv.FormatInt(e.Game, 10))}
+	}
+	return m.Fragment()
 }
 
 func RemovePage(c CameraModel) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
 		t := T(ctx)
-		return layout(t.RemoveTitle(c.Name), c.BoardID, m.Fragment(
+		return layout(ctx, t.RemoveTitle(c.Name), c.BoardID, m.Fragment(
 			title(t.RemoveQuestion(c.Name)),
 			h.P{Class: "mb-4 max-w-3xl text-white/70", Text: t.RemoveHint()},
 			h.Div{Class: "flex items-center gap-3"}.With(
@@ -584,25 +554,23 @@ func RemovePage(c CameraModel) m.Component {
 // are worked out from the click and the image's position on the page rather than taken from
 // an image input, which in some web views gets them wrong with a scrolled or resized page.
 // The image has its full size, so the form scrolls instead.
-func clickImage(action, src string, bounds image.Rectangle) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		return h.Form{
-			ID:     "frame",
-			Method: h.MethodPost,
-			Action: action,
-			Class:  "scroll-mt-48 overflow-auto rounded-2xl border border-white/10",
-		}.With(
-			h.Input{Type: h.InputHidden, Name: "click.x"},
-			h.Input{Type: h.InputHidden, Name: "click.y"},
-			h.Img{
-				Src:    src,
-				Width:  new(uint(bounds.Dx())),
-				Height: new(uint(bounds.Dy())),
-				Class:  "max-w-none cursor-crosshair",
-				Alt:    T(ctx).ClickImage(),
-			},
-		)
-	})
+func clickImage(t Texts, action, src string, bounds image.Rectangle) m.Component {
+	return h.Form{
+		ID:     "frame",
+		Method: h.MethodPost,
+		Action: action,
+		Class:  "scroll-mt-48 overflow-auto rounded-2xl border border-white/10",
+	}.With(
+		h.Input{Type: h.InputHidden, Name: "click.x"},
+		h.Input{Type: h.InputHidden, Name: "click.y"},
+		h.Img{
+			Src:    src,
+			Width:  new(uint(bounds.Dx())),
+			Height: new(uint(bounds.Dy())),
+			Class:  "max-w-none cursor-crosshair",
+			Alt:    t.ClickImage(),
+		},
+	)
 }
 
 func Calibrate(model CalibrateModel) m.Component {
@@ -627,7 +595,7 @@ func Calibrate(model CalibrateModel) m.Component {
 						h.A{Href: boardURL(model.BoardID), Class: btnSecondary, Text: t.Cancel()},
 					),
 				),
-				clickImage(camURL(model.Name, "/auto"), camURL(model.Name, "/clicked.jpg?n=0"), model.Bounds),
+				clickImage(t, camURL(model.Name, "/auto"), camURL(model.Name, "/clicked.jpg?n=0"), model.Bounds),
 			)
 		} else {
 			var target m.Component
@@ -675,10 +643,10 @@ func Calibrate(model CalibrateModel) m.Component {
 						h.A{Href: boardURL(model.BoardID), Class: btnSecondary, Text: t.Cancel()},
 					),
 				),
-				clickImage(camURL(model.Name, "/point"), camURL(model.Name, "/clicked.jpg?n="+strconv.Itoa(model.Points)), model.Bounds),
+				clickImage(t, camURL(model.Name, "/point"), camURL(model.Name, "/clicked.jpg?n="+strconv.Itoa(model.Points)), model.Bounds),
 			)
 		}
-		return layout(t.CalibrateTitle(model.Name), model.BoardID, m.Fragment(
+		return layout(ctx, t.CalibrateTitle(model.Name), model.BoardID, m.Fragment(
 			title(t.CalibrateHeading(model.Name)),
 			errorAlert(model.Error),
 			instructions,
@@ -738,10 +706,10 @@ func Check(model CheckModel) m.Component {
 				),
 			)
 		}
-		return layout(t.CheckTitle(model.Name), model.BoardID, m.Fragment(
+		return layout(ctx, t.CheckTitle(model.Name), model.BoardID, m.Fragment(
 			title(t.CheckHeading(model.Name)),
 			result,
-			backLink(boardURL(model.BoardID)),
+			backLink(t, boardURL(model.BoardID)),
 		))
 	})
 }
@@ -765,18 +733,10 @@ func EventPage(model EventModel) m.Component {
 				),
 			)
 		}
-		var missing m.Component = m.Fragment()
-		if !model.Takeout && !model.Located {
-			missing = notice(t.UnlocatedNotice(), "border-white/15 bg-white/5 text-white/70")
-		}
 		var location m.Component = m.Fragment()
 		if !model.Takeout && model.Located {
 			var rows []m.Component
 			for _, c := range model.Cameras {
-				var deviation m.Component = m.Fragment()
-				if c.Hidden {
-					deviation = h.Span{Class: "text-white/40", Text: " " + t.Hidden()}
-				}
 				rows = append(rows, h.Tr{}.With(
 					h.Td{Class: "py-2"}.With(
 						h.Span{Style: &h.Style{Color: cameraColor(c.Index)}, Text: "●"},
@@ -797,7 +757,7 @@ func EventPage(model EventModel) m.Component {
 					),
 					h.Td{Class: "py-2 pl-3"}.With(
 						h.Text(c.Label),
-						deviation,
+						m.If(c.Hidden, h.Span{Class: "text-white/40", Text: " " + t.Hidden()}),
 					),
 				))
 			}
@@ -854,7 +814,7 @@ func EventPage(model EventModel) m.Component {
 				},
 			))
 		}
-		return layout(t.DetectionTitle(), model.BoardID, m.Fragment(
+		return layout(ctx, t.DetectionTitle(), model.BoardID, m.Fragment(
 			h.H1{Class: "mb-4 font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream sm:text-5xl"}.With(
 				h.Span{Class: "text-white/40"}.With(
 					h.Text(model.Time),
@@ -863,10 +823,10 @@ func EventPage(model EventModel) m.Component {
 				heading,
 			),
 			trace,
-			missing,
+			m.If(!model.Takeout && !model.Located, notice(t.UnlocatedNotice(), "border-white/15 bg-white/5 text-white/70")),
 			location,
 			h.Div{Class: "grid gap-4 md:grid-cols-3"}.With(frames...),
-			backLink(boardURL(model.BoardID)),
+			backLink(t, boardURL(model.BoardID)),
 		))
 	})
 }
@@ -955,10 +915,6 @@ func num(f float64) string {
 func Devices(model DevicesModel) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
 		t := T(ctx)
-		var empty m.Component = m.Fragment()
-		if len(model.Devices) == 0 && model.Error == "" {
-			empty = notice(t.NoDevices(), "border-amber-400/50 bg-amber-400/10 text-amber-200")
-		}
 		var devices []m.Component
 		for _, d := range model.Devices {
 			var deviceModel m.Component = m.Fragment()
@@ -1004,7 +960,7 @@ func Devices(model DevicesModel) m.Component {
 				),
 			))
 		}
-		return layout(t.NavAddCamera(), model.Current, m.Fragment(
+		return layout(ctx, t.NavAddCamera(), model.Current, m.Fragment(
 			title(t.NavAddCamera()),
 			h.P{Class: "mb-4 max-w-3xl text-white/60", Text: t.DevicesHint()},
 			errorAlert(model.Error),
@@ -1012,9 +968,9 @@ func Devices(model DevicesModel) m.Component {
 				h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnSecondary, btnSmall), Text: t.TakeNewImages()},
 				h.Span{Class: "text-sm text-white/50", Text: t.WhichIsWhich()},
 			),
-			empty,
+			m.If(len(model.Devices) == 0 && model.Error == "", notice(t.NoDevices(), "border-amber-400/50 bg-amber-400/10 text-amber-200")),
 			h.Div{Class: "grid gap-6 md:grid-cols-2"}.With(devices...),
-			backLink("/"),
+			backLink(t, "/"),
 		))
 	})
 }
@@ -1022,10 +978,6 @@ func Devices(model DevicesModel) m.Component {
 func SettingsPage(model SettingsModel) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
 		t := T(ctx)
-		var saved m.Component = m.Fragment()
-		if model.Saved {
-			saved = notice(t.Saved(), "border-board-green/50 bg-board-green/15 text-emerald-200")
-		}
 		var sizes []m.Component
 		for _, size := range Sizes {
 			sizes = append(sizes, h.Option{
@@ -1062,11 +1014,11 @@ func SettingsPage(model SettingsModel) m.Component {
 				h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnDanger, btnSmall), Text: t.RemoveBoard()},
 			)
 		}
-		return layout(t.NavSettings(), model.Board.ID, m.Fragment(
+		return layout(ctx, t.NavSettings(), model.Board.ID, m.Fragment(
 			boardTabs(model.Boards, model.Board.ID, "/settings"),
 			title(t.NavSettings()),
 			errorAlert(model.Error),
-			saved,
+			m.If(model.Saved, notice(t.Saved(), "border-board-green/50 bg-board-green/15 text-emerald-200")),
 			h.Form{Method: h.MethodPost, Action: boardActionURL(model.Board.ID, "settings"), Class: "flex max-w-2xl flex-col gap-6"}.With(
 				h.Fieldset{Class: "flex flex-col gap-3"}.With(
 					h.Legend{
@@ -1175,9 +1127,9 @@ func TracePage(model TraceModel) m.Component {
 		}
 		var cameras []m.Component
 		for _, c := range model.Cameras {
-			cameras = append(cameras, traceCamera(model.Event.ID, c))
+			cameras = append(cameras, traceCamera(t, model.Event.ID, c))
 		}
-		return layout(t.TraceTitle(), model.Event.BoardID, m.Fragment(
+		return layout(ctx, t.TraceTitle(), model.Event.BoardID, m.Fragment(
 			h.H1{Class: "mb-2 font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream"}.With(
 				h.Text(t.TraceTitle()),
 				h.Text(": "),
@@ -1198,83 +1150,72 @@ func TracePage(model TraceModel) m.Component {
 	})
 }
 
-func traceCamera(id int, c TraceCamera) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var seed m.Component = m.Fragment()
-		if c.Seed > 0 {
-			seed = h.Li{Text: t.TraceDart(c.Seed, c.Area, t.Number(c.Elongation, 1))}
-		}
-		var retry m.Component = m.Fragment()
-		if c.Retried {
-			retry = h.Li{Class: "text-amber-300", Text: t.TraceRetried()}
-		}
-		var failure m.Component = m.Fragment()
-		if c.Err != "" {
-			failure = h.Li{Class: "text-red-300", Text: t.TraceNoDart(c.Err)}
-		}
-		var frames m.Component = m.Fragment()
-		if c.Changed > 0 || c.Found {
-			// The zoom changes the size with CSS only (radio buttons, like the keypad of the
-			// game page); the image keeps its pixels sharp.
-			var zooms []m.Component
-			for _, z := range []int{2, 4, 8} {
-				zooms = append(zooms, h.Label{Class: "cursor-pointer"}.With(
-					h.Input{
-						Type:    h.InputRadio,
-						Name:    "zoom-" + strconv.Itoa(c.Index),
-						Value:   new(strconv.Itoa(z)),
-						Checked: z == 4,
-						Class:   "peer sr-only",
-					},
-					h.Span{
-						Class: "rounded-lg border border-white/15 px-2 py-0.5 text-white/70 peer-checked:bg-board-cream peer-checked:text-pub-950",
-					}.With(
-						h.Text(strconv.Itoa(z)),
-						h.Text("×"),
-					),
-				))
-			}
-			frames = h.Div{Class: "grid items-start gap-4 lg:grid-cols-[auto_minmax(0,1fr)]"}.With(
-				h.Div{Class: "group/zoom"}.With(
-					h.Div{Class: "mb-2 flex items-center gap-2 text-sm"}.With(
-						h.Span{Class: "text-white/50", Text: t.Zoom()},
-						m.Fragment(zooms...),
-					),
-					h.Div{Class: "max-h-[720px] max-w-[min(960px,90vw)] overflow-auto rounded-xl border border-white/10"}.With(
-						h.Img{
-							Src:   "/event/" + strconv.Itoa(id) + "/trace/" + strconv.Itoa(c.Index) + "/zoom.jpg",
-							Class: "max-w-none [image-rendering:pixelated] w-[240px] group-has-[[value='4']:checked]/zoom:w-[480px] group-has-[[value='8']:checked]/zoom:w-[960px]",
-							Alt:   t.Zoom(),
-						},
-					),
-				),
-				h.A{
-					Href:   "/event/" + strconv.Itoa(id) + "/trace/" + strconv.Itoa(c.Index) + ".jpg",
-					Target: "_blank",
-					Title:  t.WholeImage(),
+func traceCamera(t Texts, id int, c TraceCamera) m.Component {
+	var seed m.Component = m.Fragment()
+	if c.Seed > 0 {
+		seed = h.Li{Text: t.TraceDart(c.Seed, c.Area, t.Number(c.Elongation, 1))}
+	}
+	var frames m.Component = m.Fragment()
+	if c.Changed > 0 || c.Found {
+		// The zoom changes the size with CSS only (radio buttons, like the keypad of the
+		// game page); the image keeps its pixels sharp.
+		var zooms []m.Component
+		for _, z := range []int{2, 4, 8} {
+			zooms = append(zooms, h.Label{Class: "cursor-pointer"}.With(
+				h.Input{
+					Type:    h.InputRadio,
+					Name:    "zoom-" + strconv.Itoa(c.Index),
+					Value:   new(strconv.Itoa(z)),
+					Checked: z == 4,
+					Class:   "peer sr-only",
+				},
+				h.Span{
+					Class: "rounded-lg border border-white/15 px-2 py-0.5 text-white/70 peer-checked:bg-board-cream peer-checked:text-pub-950",
 				}.With(
+					h.Text(strconv.Itoa(z)),
+					h.Text("×"),
+				),
+			))
+		}
+		frames = h.Div{Class: "grid items-start gap-4 lg:grid-cols-[auto_minmax(0,1fr)]"}.With(
+			h.Div{Class: "group/zoom"}.With(
+				h.Div{Class: "mb-2 flex items-center gap-2 text-sm"}.With(
+					h.Span{Class: "text-white/50", Text: t.Zoom()},
+					m.Fragment(zooms...),
+				),
+				h.Div{Class: "max-h-[720px] max-w-[min(960px,90vw)] overflow-auto rounded-xl border border-white/10"}.With(
 					h.Img{
-						Src:   "/event/" + strconv.Itoa(id) + "/trace/" + strconv.Itoa(c.Index) + ".jpg",
-						Class: "w-full rounded-xl border border-white/10",
-						Alt:   t.WholeImage(),
+						Src:   "/event/" + strconv.Itoa(id) + "/trace/" + strconv.Itoa(c.Index) + "/zoom.jpg",
+						Class: "max-w-none [image-rendering:pixelated] w-[240px] group-has-[[value='4']:checked]/zoom:w-[480px] group-has-[[value='8']:checked]/zoom:w-[960px]",
+						Alt:   t.Zoom(),
 					},
 				),
-			)
-		}
-		return h.Section{Class: "rounded-3xl border border-white/10 bg-pub-900/80 p-4"}.With(
-			h.H2{Class: "mb-2 font-display text-2xl font-extrabold uppercase"}.With(
-				h.Span{Style: &h.Style{Color: cameraColor(c.Index)}, Text: "●"},
-				h.Text(" "),
-				h.Text(c.Name),
 			),
-			h.Ul{Class: "mb-3 text-sm text-white/70"}.With(
-				h.Li{Text: t.TraceChanged(c.Changed, c.Pieces)},
-				seed,
-				retry,
-				failure,
+			h.A{
+				Href:   "/event/" + strconv.Itoa(id) + "/trace/" + strconv.Itoa(c.Index) + ".jpg",
+				Target: "_blank",
+				Title:  t.WholeImage(),
+			}.With(
+				h.Img{
+					Src:   "/event/" + strconv.Itoa(id) + "/trace/" + strconv.Itoa(c.Index) + ".jpg",
+					Class: "w-full rounded-xl border border-white/10",
+					Alt:   t.WholeImage(),
+				},
 			),
-			frames,
 		)
-	})
+	}
+	return h.Section{Class: "rounded-3xl border border-white/10 bg-pub-900/80 p-4"}.With(
+		h.H2{Class: "mb-2 font-display text-2xl font-extrabold uppercase"}.With(
+			h.Span{Style: &h.Style{Color: cameraColor(c.Index)}, Text: "●"},
+			h.Text(" "),
+			h.Text(c.Name),
+		),
+		h.Ul{Class: "mb-3 text-sm text-white/70"}.With(
+			h.Li{Text: t.TraceChanged(c.Changed, c.Pieces)},
+			seed,
+			m.If(c.Retried, h.Li{Class: "text-amber-300", Text: t.TraceRetried()}),
+			m.If(c.Err != "", h.Li{Class: "text-red-300", Text: t.TraceNoDart(c.Err)}),
+		),
+		frames,
+	)
 }

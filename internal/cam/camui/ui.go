@@ -820,9 +820,10 @@ func (ui *UI) eventStream(w http.ResponseWriter, r *http.Request) {
 	}
 	changes, stop := ui.app.WatchEvents()
 	defer stop()
+	t := T(r.Context())
 	sse.Stream(w, r, "events", changes, func() (string, error) {
 		var buf bytes.Buffer
-		if err := eventList(ui.events(T(r.Context()), b.ID)).Render(r.Context(), &buf); err != nil {
+		if err := eventList(t, ui.events(t, b.ID)).Render(r.Context(), &buf); err != nil {
 			log.Printf("render events: %v", err)
 			return "", err
 		}

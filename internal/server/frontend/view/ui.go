@@ -96,23 +96,20 @@ func choice(name, value, label string, checked bool) h.Label {
 }
 
 // boardSelect preselects the last board used when joining or accepting.
-func boardSelect(boards []board.Board, required bool) m.Component {
+func boardSelect(t Texts, boards []board.Board, required bool) m.Component {
 	if len(boards) == 0 {
 		return m.Fragment()
 	}
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		preselected := defaultBoard(boards)
-		return h.Label{Class: "flex items-center gap-2 text-sm text-white/70", Text: "📷"}.With(
-			h.Span{Class: "sr-only", Text: t.Board()},
-			h.Select{Name: "board_id", Class: h.Classes(inputClass, "w-auto! py-2!")}.With(
-				m.If(!required, h.Option{Value: new(""), Text: t.NoBoard()}),
-				m.For(boards, func(b board.Board) h.Option {
-					return h.Option{Value: new(strconv.FormatInt(b.ID, 10)), Selected: b.ID == preselected, Text: b.Name}
-				}),
-			),
-		)
-	})
+	preselected := defaultBoard(boards)
+	return h.Label{Class: "flex items-center gap-2 text-sm text-white/70", Text: "📷"}.With(
+		h.Span{Class: "sr-only", Text: t.Board()},
+		h.Select{Name: "board_id", Class: h.Classes(inputClass, "w-auto! py-2!")}.With(
+			m.If(!required, h.Option{Value: new(""), Text: t.NoBoard()}),
+			m.For(boards, func(b board.Board) h.Option {
+				return h.Option{Value: new(strconv.FormatInt(b.ID, 10)), Selected: b.ID == preselected, Text: b.Name}
+			}),
+		),
+	)
 }
 
 func checkboxLabel(id, name, value string, checked bool, label m.Component) h.Label {

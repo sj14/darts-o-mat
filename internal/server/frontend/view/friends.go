@@ -36,7 +36,7 @@ func Friends(user string, list service.FriendList, errMsg, info string) m.Compon
 				m.If(len(list.Incoming) > 0,
 					panelSection("border-sky-400/50 [--glow-color:var(--color-sky-400)] animate-glow").With(
 						sectionTitle(t.RequestsToYou()),
-						friendRows(list.Incoming,
+						friendRows(t, list.Incoming,
 							friendAction{"accept", t.AcceptRequest(), btnPrimary},
 							friendAction{"remove", t.DeclineRequest(), btnDanger},
 						),
@@ -57,7 +57,7 @@ func Friends(user string, list service.FriendList, errMsg, info string) m.Compon
 						sectionTitle(t.YourFriends()),
 						m.If(len(list.Friends) == 0, h.P{Class: "text-white/50", Text: t.NoFriendsYet()}),
 						m.If(len(list.Friends) > 0,
-							friendRows(list.Friends, friendAction{"remove", t.Remove(), btnDanger}),
+							friendRows(t, list.Friends, friendAction{"remove", t.Remove(), btnDanger}),
 						),
 					),
 				),
@@ -65,7 +65,7 @@ func Friends(user string, list service.FriendList, errMsg, info string) m.Compon
 				m.If(len(list.Outgoing) > 0,
 					panelSection("").With(
 						sectionTitle(t.SentRequests()),
-						friendRows(list.Outgoing, friendAction{"remove", t.WithdrawRequest(), btnSecondary}),
+						friendRows(t, list.Outgoing, friendAction{"remove", t.WithdrawRequest(), btnSecondary}),
 					),
 				),
 			),
@@ -75,20 +75,20 @@ func Friends(user string, list service.FriendList, errMsg, info string) m.Compon
 
 type friendAction struct{ path, label, class string }
 
-func friendRows(friends []service.Friend, actions ...friendAction) h.Ul {
+func friendRows(t Texts, friends []service.Friend, actions ...friendAction) h.Ul {
 	return h.Ul{Class: "divide-y divide-white/10"}.With(
 		m.For(friends, func(f service.Friend) h.Li {
-			return friendItem(f, actions...)
+			return friendItem(t, f, actions...)
 		}),
 	)
 }
 
-func friendItem(f service.Friend, actions ...friendAction) h.Li {
+func friendItem(t Texts, f service.Friend, actions ...friendAction) h.Li {
 	return h.Li{Class: "flex flex-wrap items-center justify-between gap-3 py-3"}.With(
 		h.Span{}.With(
 			h.Span{Class: "font-display text-2xl font-semibold uppercase", Text: f.Name},
 			m.If(f.Name != f.Username, m.Fragment(h.Text(" "), h.Span{Class: "text-white/40", Text: "@" + f.Username})),
-			m.If(f.Presence != "", m.Fragment(h.Text(" "), presenceBadge(f.Presence))),
+			m.If(f.Presence != "", m.Fragment(h.Text(" "), presenceBadge(t, f.Presence))),
 		),
 		h.Span{Class: "flex gap-2"}.With(
 			m.For(actions, func(a friendAction) h.Form {
@@ -101,15 +101,13 @@ func friendItem(f service.Friend, actions ...friendAction) h.Li {
 	)
 }
 
-func presenceBadge(p service.Presence) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		colors := "bg-white/10 text-white/50"
-		switch p {
-		case service.PresencePlaying:
-			colors = "bg-amber-400/20 text-amber-300"
-		case service.PresenceOnline:
-			colors = "bg-board-green/25 text-emerald-300"
-		}
-		return statusBadge(presenceText(T(ctx), p), colors)
-	})
+func presenceBadge(t Texts, p service.Presence) m.Component {
+	colors := "bg-white/10 text-white/50"
+	switch p {
+	case service.PresencePlaying:
+		colors = "bg-amber-400/20 text-amber-300"
+	case service.PresenceOnline:
+		colors = "bg-board-green/25 text-emerald-300"
+	}
+	return statusBadge(presenceText(t, p), colors)
 }

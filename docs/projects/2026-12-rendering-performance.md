@@ -49,11 +49,20 @@ The overlay passed frontend tests and cut time by 13% and bytes by 23% at
   | Segment training | 2 | 386 → 392 µs | 170,079 → 155,101 | 1,487 → 1,400 |
   | Segment training | 100 | 5.30 → 4.72 ms | 2,510,523 → 1,849,635 | 20,608 → 17,181 |
 
-- [ ] Review the migration patterns in both frontends. The initial inventory
+- [x] Review the migration patterns in both frontends. The initial inventory
   found 108 `WithContext` calls and 93 empty fragment initializers. Keep
   context at render boundaries; use `m.If` for cheap optional children and
   ordinary Go branches for expensive or unsafe expressions. Avoid building
   empty rows only to append them.
+
+  Compared with `86ecbee`, removed 54 `WithContext` wrappers and 17 empty
+  fragment initializers. Keep deferred rendering for optional subtrees such
+  as the keypad. The 48 server fixtures matched byte for byte; the 24 camera
+  responses matched after normalizing times and temporary paths.
+  At both 2 and 100 rounds, both disciplines saved 55 allocations and about
+  9.4 KB per render. The 100-round timings changed by less than 1%.
+  `BenchmarkFriends/100` went from 4,171 to 3,971 allocations per render.
+
 - [ ] Replace former slot wrappers where useful: let `historyPanel` accept
   children directly instead of requiring `historyPanel(m.Fragment(...))`.
   Use `Text` for plain strings such as `c.Scale + " px/mm"` in the

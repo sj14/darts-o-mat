@@ -83,7 +83,7 @@ func gameTitle(v service.GameView, p *progress, chooseInput, keypad bool) m.Comp
 		// only shown while it is played on, not in a game that is over.
 		var boardInfo m.Component = m.Fragment()
 		if p != nil && p.running() && v.CanThrow && len(v.Boards) > 0 {
-			boardInfo = boardMenu(v)
+			boardInfo = boardMenu(t, v)
 		} else if name := sharedBoardName(v); name != "" && (p == nil || p.running()) {
 			boardInfo = h.Span{Class: "rounded-full bg-white/10 px-3 py-1"}.With(
 				h.Text("📷 "),
@@ -92,7 +92,7 @@ func gameTitle(v service.GameView, p *progress, chooseInput, keypad bool) m.Comp
 		}
 		var leave m.Component = m.Fragment()
 		if p != nil && v.CanThrow && p.running() {
-			leave = leaveButton(v)
+			leave = leaveButton(t, v)
 		}
 		var roundInfo m.Component = m.Fragment()
 		if p != nil && p.BullingOff && p.running() {
@@ -150,74 +150,69 @@ func gameTitle(v service.GameView, p *progress, chooseInput, keypad bool) m.Comp
 // them off it, e.g. when it broke: then the keypad takes over, as if they had played
 // without a board from the start. A <details> opens it without JavaScript; choosing swaps
 // the page's board, which closes it.
-func boardMenu(v service.GameView) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		current, name, on := myBoard(v)
-		var summary m.Component
-		if on {
-			summary = m.Fragment(
-				h.Text("📷 "),
-				h.Text(name),
-			)
-		} else {
-			summary = m.Fragment(
-				h.Text("📷 "),
-				h.Text(T(ctx).NoBoard()),
-			)
-		}
-		var choices []m.Component
-		for _, b := range v.Boards {
-			var confirm string
-			if b.InUse {
-				confirm = T(ctx).BoardInUseConfirm()
-			}
-			var checkmark m.Component = m.Fragment()
-			if on && b.ID == current {
-				checkmark = h.Text("✓")
-			}
-			choices = append(choices, h.Button{
-				Type:     h.ButtonButton,
-				Class:    "flex flex-col rounded-lg px-3 py-2 text-left hover:bg-white/10 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent",
-				Title:    T(ctx).PlayOnBoard(),
-				Disabled: on && b.ID == current,
-				Ext:      htmx.Attrs{Post: gameURL(v.Game.ID, "/board"), Vals: boardVals(b.ID), Target: "#board", Swap: htmx.OuterHTML, Confirm: confirm},
-			}.With(
-				h.Span{Class: "font-semibold"}.With(
-					h.Text("📷 "),
-					h.Text(b.Name),
-					checkmark,
-				),
-				m.If(b.InUse, h.Span{Class: "text-xs text-white/50", Text: T(ctx).BoardInUse()}),
-			),
-			)
-		}
-		return h.Details{Class: "relative"}.With(
-			h.Summary{
-				Class: "cursor-pointer list-none rounded-full border border-white/20 bg-white/10 px-3 py-1 hover:bg-white/15 [&::-webkit-details-marker]:hidden",
-				Title: T(ctx).Board(),
-			}.With(
-				summary,
-				h.Span{Class: "text-white/40", Text: "▾"},
-			),
-			h.Div{
-				Class: "absolute left-0 z-20 mt-1 flex min-w-56 flex-col rounded-xl border border-white/15 bg-pub-900 p-1 shadow-xl shadow-black/40",
-			}.With(
-				m.Fragment(choices...),
-				m.If(on, h.Button{
-					Type:  h.ButtonButton,
-					Class: "rounded-lg border-t border-white/10 px-3 py-2 text-left text-red-300 hover:bg-board-red/20",
-					Ext: htmx.Attrs{
-						Post:    gameURL(v.Game.ID, "/board"),
-						Vals:    `{"board_id": ""}`,
-						Target:  "#board",
-						Swap:    htmx.OuterHTML,
-						Confirm: T(ctx).RemoveBoardConfirm(),
-					},
-					Text: T(ctx).RemoveBoard(),
-				}),
-			),
+func boardMenu(t Texts, v service.GameView) m.Component {
+	current, name, on := myBoard(v)
+	var summary m.Component
+	if on {
+		summary = m.Fragment(
+			h.Text("📷 "),
+			h.Text(name),
 		)
-	})
+	} else {
+		summary = m.Fragment(
+			h.Text("📷 "),
+			h.Text(t.NoBoard()),
+		)
+	}
+	var choices []m.Component
+	for _, b := range v.Boards {
+		var confirm string
+		if b.InUse {
+			confirm = t.BoardInUseConfirm()
+		}
+		selected := on && b.ID == current
+		choices = append(choices, h.Button{
+			Type:     h.ButtonButton,
+			Class:    "flex flex-col rounded-lg px-3 py-2 text-left hover:bg-white/10 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent",
+			Title:    t.PlayOnBoard(),
+			Disabled: selected,
+			Ext:      htmx.Attrs{Post: gameURL(v.Game.ID, "/board"), Vals: boardVals(b.ID), Target: "#board", Swap: htmx.OuterHTML, Confirm: confirm},
+		}.With(
+			h.Span{Class: "font-semibold"}.With(
+				h.Text("📷 "),
+				h.Text(b.Name),
+				m.If(selected, h.Text("✓")),
+			),
+			m.If(b.InUse, h.Span{Class: "text-xs text-white/50", Text: t.BoardInUse()}),
+		),
+		)
+	}
+	return h.Details{Class: "relative"}.With(
+		h.Summary{
+			Class: "cursor-pointer list-none rounded-full border border-white/20 bg-white/10 px-3 py-1 hover:bg-white/15 [&::-webkit-details-marker]:hidden",
+			Title: t.Board(),
+		}.With(
+			summary,
+			h.Span{Class: "text-white/40", Text: "▾"},
+		),
+		h.Div{
+			Class: "absolute left-0 z-20 mt-1 flex min-w-56 flex-col rounded-xl border border-white/15 bg-pub-900 p-1 shadow-xl shadow-black/40",
+		}.With(
+			m.Fragment(choices...),
+			m.If(on, h.Button{
+				Type:  h.ButtonButton,
+				Class: "rounded-lg border-t border-white/10 px-3 py-2 text-left text-red-300 hover:bg-board-red/20",
+				Ext: htmx.Attrs{
+					Post:    gameURL(v.Game.ID, "/board"),
+					Vals:    `{"board_id": ""}`,
+					Target:  "#board",
+					Swap:    htmx.OuterHTML,
+					Confirm: t.RemoveBoardConfirm(),
+				},
+				Text: t.RemoveBoard(),
+			}),
+		),
+	)
 }
 
 // QuickMatchCheck asks after the delay whether an older waiting quick match fits by now
@@ -246,7 +241,7 @@ func lobby(v service.GameView, errMsg string) m.Component {
 		}
 		var leave m.Component = m.Fragment()
 		if !v.Invited {
-			leave = h.Div{Class: "mt-4"}.With(leaveButton(v))
+			leave = h.Div{Class: "mt-4"}.With(leaveButton(t, v))
 		}
 		return h.Div{
 			ID:   "board",
@@ -259,7 +254,7 @@ func lobby(v service.GameView, errMsg string) m.Component {
 			gameTitle(v, nil, false, false),
 			errorAlert(errMsg),
 			quickCheck,
-			lobbyPanel(gameLobby(t, v)),
+			lobbyPanel(ctx, gameLobby(t, v)),
 			leave,
 		)
 	})
@@ -268,45 +263,40 @@ func lobby(v service.GameView, errMsg string) m.Component {
 // leaveButton lets the viewer leave the game with all their players, after asking. In a
 // game of one account alone that is what ending it means, and it says so. It is a form of
 // its own: afterwards the page shows the game, or the start page from the lobby.
-func leaveButton(v service.GameView) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		label, confirm := leaveTexts(T(ctx), v)
-		return h.Form{Method: h.MethodPost, Action: gameURL(v.Game.ID, "/leave"), Data: h.Data{"confirm": confirm}}.With(
-			h.Button{
-				Type:  h.ButtonSubmit,
-				Class: "rounded-full border border-board-red/50 px-3 py-1 text-sm font-semibold text-red-300 transition hover:bg-board-red/20",
-				Text:  label,
-			},
-		)
-	})
+func leaveButton(t Texts, v service.GameView) m.Component {
+	label, confirm := leaveTexts(t, v)
+	return h.Form{Method: h.MethodPost, Action: gameURL(v.Game.ID, "/leave"), Data: h.Data{"confirm": confirm}}.With(
+		h.Button{
+			Type:  h.ButtonSubmit,
+			Class: "rounded-full border border-board-red/50 px-3 py-1 text-sm font-semibold text-red-300 transition hover:bg-board-red/20",
+			Text:  label,
+		},
+	)
 }
 
 // afterGame links on from a finished game to its tournament, or to its rematch, or starts
 // one (no "new game" button here; the logo in the header leads home). The links are big
 // buttons with an icon, in the colors of the card they sit on.
-func afterGame(v service.GameView, colors string) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		if v.Game.TournamentID != nil {
-			return h.A{Href: tournamentURL(*v.Game.TournamentID, ""), Class: h.Classes(btnBase, btnLarge, "mt-4 shadow-lg", colors)}.With(
-				buttonIcon(trophyIcon),
-				h.Span{Text: t.ToTournament()},
-			)
-		} else if v.RematchID != 0 {
-			return h.A{Href: gameURL(v.RematchID, ""), Class: h.Classes(btnBase, btnLarge, "mt-4 shadow-lg", colors)}.With(
+func afterGame(t Texts, v service.GameView, colors string) m.Component {
+	if v.Game.TournamentID != nil {
+		return h.A{Href: tournamentURL(*v.Game.TournamentID, ""), Class: h.Classes(btnBase, btnLarge, "mt-4 shadow-lg", colors)}.With(
+			buttonIcon(trophyIcon),
+			h.Span{Text: t.ToTournament()},
+		)
+	} else if v.RematchID != 0 {
+		return h.A{Href: gameURL(v.RematchID, ""), Class: h.Classes(btnBase, btnLarge, "mt-4 shadow-lg", colors)}.With(
+			buttonIcon(rematchIcon),
+			h.Span{Text: t.ToRematch()},
+		)
+	} else if v.CanRematch() {
+		return h.Form{Method: h.MethodPost, Action: gameURL(v.Game.ID, "/rematch")}.With(
+			h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnBase, btnLarge, "mt-4 shadow-lg", colors)}.With(
 				buttonIcon(rematchIcon),
-				h.Span{Text: t.ToRematch()},
-			)
-		} else if v.CanRematch() {
-			return h.Form{Method: h.MethodPost, Action: gameURL(v.Game.ID, "/rematch")}.With(
-				h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnBase, btnLarge, "mt-4 shadow-lg", colors)}.With(
-					buttonIcon(rematchIcon),
-					h.Span{Text: t.Rematch()},
-				),
-			)
-		}
-		return m.Fragment()
-	})
+				h.Span{Text: t.Rematch()},
+			),
+		)
+	}
+	return m.Fragment()
 }
 
 // Outlines of the icons of the after-game buttons (24×24, stroked).
@@ -335,38 +325,35 @@ func buttonIcon(path string) m.Component {
 
 func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
+		t := T(ctx)
 		p := progressOf(v)
 		keypad := keypadShown(ctx, v, p, editing, adding)
 		// hx-sync drops a request from anything inside (keypad, board, undo, …) while another
 		// one is running, so a double tap or a tap on a dart and on undo together don't both count.
-		var warnings m.Component = m.Fragment()
+		var warnings []m.Component
 		if p.running() {
-			var boardWarnings []m.Component
 			for _, b := range v.CameraWarnings {
-				var messages []m.Component
 				for _, w := range b.Warnings {
-					messages = append(messages, h.Div{
+					warnings = append(warnings, h.Div{
 						Class: "mb-4 rounded-2xl border border-amber-400/40 bg-amber-950 px-4 py-3 text-amber-200",
 						Role:  "alert",
-						Text:  warningText(T(ctx), b.Name, w),
+						Text:  warningText(t, b.Name, w),
 					})
 				}
-				boardWarnings = append(boardWarnings, m.Fragment(messages...))
 			}
-			warnings = m.Fragment(boardWarnings...)
 		}
 		var finished m.Component = m.Fragment()
 		if p.GameOver {
 			// A game without a winner (game.Mode.NoWinner) is over at the round limit.
 			var outcome m.Component
 			if p.WinnerID != nil {
-				outcome = h.Text(T(ctx).WinsGame(playerName(ctx, v, *p.WinnerID)))
+				outcome = h.Text(t.WinsGame(playerName(ctx, v, *p.WinnerID)))
 			} else {
-				outcome = h.Text(T(ctx).GameEnded())
+				outcome = h.Text(t.GameEnded())
 			}
 			var duration m.Component = m.Fragment()
 			if d := p.Times.Game.Duration(); d > 0 {
-				duration = h.Div{Class: "mt-1 font-semibold tabular-nums", Text: T(ctx).Duration(clock(d))}
+				duration = h.Div{Class: "mt-1 font-semibold tabular-nums", Text: t.Duration(clock(d))}
 			}
 			finished = h.Div{
 				Class: "relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 p-6 text-pub-950 shadow-2xl shadow-amber-500/30 animate-dart-in",
@@ -374,33 +361,33 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool)
 			}.With(
 				h.Div{Class: "font-display text-5xl font-extrabold uppercase sm:text-6xl"}.With(outcome),
 				duration,
-				afterGame(v, "bg-pub-950 text-amber-300 hover:bg-pub-800"),
+				afterGame(t, v, "bg-pub-950 text-amber-300 hover:bg-pub-800"),
 			)
 		}
 		var aborted m.Component = m.Fragment()
 		if p.Aborted {
 			aborted = h.Div{Class: "mb-6 rounded-3xl border border-white/10 bg-pub-800 p-6", Role: "status"}.With(
-				h.Div{Class: "font-display text-4xl font-extrabold uppercase text-white/80", Text: abortedText(T(ctx), v.Game)},
-				afterGame(v, "bg-white/10 hover:bg-white/20"),
+				h.Div{Class: "font-display text-4xl font-extrabold uppercase text-white/80", Text: abortedText(t, v.Game)},
+				afterGame(t, v, "bg-white/10 hover:bg-white/20"),
 			)
 		}
 		var ratings m.Component = m.Fragment()
 		if rateable := v.Rateable(); len(rateable) > 0 {
-			ratings = ratePlayers(v, rateable)
+			ratings = ratePlayers(ctx, v, rateable)
 		}
 		// Desktop: the players (the current one with the darts of the visit, below them the
 		// bull-off and a correction) beside the board or the keypad, so a turn needs no
 		// scrolling; history and statistics follow below. Narrow screens stack them.
 		var players []m.Component
-		for i, l := range playerLines(T(ctx), v, p) {
+		for i, l := range playerLines(t, v, p) {
 			var card m.Component
 			if i == 0 && (p.isCurrent(l.ID) || p.isWinner(l.ID)) {
 				card = m.Fragment(
-					playerCard(v, p, l, keypad),
-					turnControls(v, p),
+					playerCard(ctx, v, p, l, keypad),
+					turnControls(ctx, v, p),
 				)
 			} else {
-				card = playerRow(v, p, l, i == 1 && p.CurrentPlayerID != nil)
+				card = playerRow(ctx, v, p, l, i == 1 && p.CurrentPlayerID != nil)
 			}
 			players = append(players, card)
 		}
@@ -422,13 +409,13 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool)
 			m.If(v.HasLeft, h.Div{
 				Class: "mb-4 rounded-2xl border border-white/15 bg-pub-800 px-4 py-3 text-white/70",
 				Role:  "status",
-				Text:  T(ctx).YouLeft(),
+				Text:  t.YouLeft(),
 			}),
-			warnings,
+			m.Fragment(warnings...),
 			finished,
 			aborted,
 			ratings,
-			celebration(v, p),
+			celebration(ctx, v, p),
 			h.Div{Class: "grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6"}.With(
 				h.Div{Class: "flex flex-col gap-2"}.With(
 					gameTitle(v, &p, mayChooseInput(v, p, editing, adding), keypad),
@@ -437,11 +424,11 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool)
 				),
 				h.Div{Class: "relative"}.With(
 					controls,
-					visitScoreView(v, p),
+					visitScoreView(t, v, p),
 				),
 			),
 			gameHistory(ctx, v),
-			m.If(hasTurns(v), gameStats(v)),
+			gameStats(ctx, v),
 		)
 	})
 }
@@ -528,15 +515,15 @@ func dartTiles(v service.GameView, p progress, keypad bool) m.Component {
 			next := waiting && i == len(thrown)
 			var tile m.Component
 			if i < len(thrown) {
-				tile = dartTile(v, thrown[i])
+				tile = dartTile(t, v, thrown[i])
 			} else if j := i - len(thrown); j < len(suggestion) {
 				// The way to finish, like Autodarts shows it.
-				tile = freeSlot(v, addable && j == 0, next, freeSlotClasses(next, true), t.CheckoutSuggestion(), m.Fragment(
+				tile = freeSlot(t, v, addable && j == 0, next, freeSlotClasses(next, true), t.CheckoutSuggestion(), m.Fragment(
 					fitText(dartLabel(t, suggestion[j]), "1.75rem"),
 					m.If(j == 0, h.Span{Class: "text-[0.6rem] font-semibold uppercase tracking-widest text-amber-300/60", Text: t.Checkout()}),
 				))
 			} else {
-				tile = freeSlot(v, addable && j == 0, next, freeSlotClasses(next, false), "", h.Text(strconv.Itoa(i+1)))
+				tile = freeSlot(t, v, addable && j == 0, next, freeSlotClasses(next, false), "", h.Text(strconv.Itoa(i+1)))
 			}
 			tiles = append(tiles, tile)
 		}
@@ -546,99 +533,95 @@ func dartTiles(v service.GameView, p progress, keypad bool) m.Component {
 
 // turnControls are below the current player's card: what to do when the darts are to be
 // pulled out.
-func turnControls(v service.GameView, p progress) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var takeout m.Component = m.Fragment()
-		if p.WaitingForTakeout {
-			var label m.Component
-			if p.SetOver {
-				label = h.Span{Class: "block text-white/70", Text: t.ThenSet(p.Set + 1)}
-			} else if p.LegOver {
-				label = h.Span{Class: "block text-white/70", Text: t.ThenLeg(p.Leg + 1)}
-			} else {
-				label = h.Span{Class: "block text-white/70", Text: t.ThenPlayer(nextPlayerName(ctx, v, p))}
-			}
-			takeout = h.Div{
-				Class: "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 [--glow-color:var(--color-amber-400)] animate-glow",
-				Role:  "status",
-			}.With(
-				h.Span{}.With(
-					h.Span{Class: "font-display text-2xl font-extrabold uppercase text-amber-300", Text: t.PullDarts()},
-					label,
-					m.If(v.HasBoard(), h.Span{Class: "block text-sm text-white/50", Text: t.CameraSeesTakeout()}),
-				),
-				m.If(v.CanThrow, h.Button{
-					Type:  h.ButtonButton,
-					Class: "rounded-xl bg-amber-400 px-5 py-3 font-display text-xl font-extrabold uppercase text-pub-950 transition hover:bg-amber-300 active:scale-95",
-					Ext:   htmx.Attrs{Post: gameURL(v.Game.ID, "/takeout"), Target: "#board", Swap: htmx.OuterHTML},
-					Text:  t.DartsPulled(),
-				}),
-			)
+func turnControls(ctx context.Context, v service.GameView, p progress) m.Component {
+	t := T(ctx)
+	var takeout m.Component = m.Fragment()
+	if p.WaitingForTakeout {
+		var label m.Component
+		if p.SetOver {
+			label = h.Span{Class: "block text-white/70", Text: t.ThenSet(p.Set + 1)}
+		} else if p.LegOver {
+			label = h.Span{Class: "block text-white/70", Text: t.ThenLeg(p.Leg + 1)}
+		} else {
+			label = h.Span{Class: "block text-white/70", Text: t.ThenPlayer(nextPlayerName(ctx, v, p))}
 		}
-		elapsed, total, timed := turnClock(v, p)
-		var timer m.Component = m.Fragment()
-		if timed {
-			timer = h.Div{
-				Class: "h-1.5 overflow-hidden rounded-full bg-white/10",
-				Role:  "timer",
-				Aria:  &h.Aria{Label: t.TurnTimeLeft()},
-			}.With(
-				h.Div{Class: "h-full origin-left rounded-full bg-amber-400 animate-turn", Style: turnClockStyle(elapsed, total)},
-			)
-		}
-		return m.Fragment(
-			takeout,
-			timer,
+		takeout = h.Div{
+			Class: "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 [--glow-color:var(--color-amber-400)] animate-glow",
+			Role:  "status",
+		}.With(
+			h.Span{}.With(
+				h.Span{Class: "font-display text-2xl font-extrabold uppercase text-amber-300", Text: t.PullDarts()},
+				label,
+				m.If(v.HasBoard(), h.Span{Class: "block text-sm text-white/50", Text: t.CameraSeesTakeout()}),
+			),
+			m.If(v.CanThrow, h.Button{
+				Type:  h.ButtonButton,
+				Class: "rounded-xl bg-amber-400 px-5 py-3 font-display text-xl font-extrabold uppercase text-pub-950 transition hover:bg-amber-300 active:scale-95",
+				Ext:   htmx.Attrs{Post: gameURL(v.Game.ID, "/takeout"), Target: "#board", Swap: htmx.OuterHTML},
+				Text:  t.DartsPulled(),
+			}),
 		)
-	})
+	}
+	elapsed, total, timed := turnClock(v, p)
+	var timer m.Component = m.Fragment()
+	if timed {
+		timer = h.Div{
+			Class: "h-1.5 overflow-hidden rounded-full bg-white/10",
+			Role:  "timer",
+			Aria:  &h.Aria{Label: t.TurnTimeLeft()},
+		}.With(
+			h.Div{Class: "h-full origin-left rounded-full bg-amber-400 animate-turn", Style: turnClockStyle(elapsed, total)},
+		)
+	}
+	return m.Fragment(
+		takeout,
+		timer,
+	)
 }
 
 // undoButton takes the last dart back, as a small button next to the darts of the visit.
-func undoButton(v service.GameView) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		return h.Button{
-			Type:     h.ButtonButton,
-			Class:    "flex h-14 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 text-2xl text-white/70 transition hover:bg-white/10 active:scale-95 disabled:opacity-30 sm:h-16",
-			Title:    t.UndoLastDart(),
-			Disabled: !v.MayUndo(),
-			Aria:     &h.Aria{Label: t.UndoLastDart()},
-			Ext:      htmx.Attrs{Post: gameURL(v.Game.ID, "/undo"), Target: "#board", Swap: htmx.OuterHTML},
-			Text:     "↶",
-		}
-	})
+func undoButton(t Texts, v service.GameView) m.Component {
+	if !v.CanThrow {
+		return m.Fragment()
+	}
+	return h.Button{
+		Type:     h.ButtonButton,
+		Class:    "flex h-14 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 text-2xl text-white/70 transition hover:bg-white/10 active:scale-95 disabled:opacity-30 sm:h-16",
+		Title:    t.UndoLastDart(),
+		Disabled: !v.MayUndo(),
+		Aria:     &h.Aria{Label: t.UndoLastDart()},
+		Ext:      htmx.Attrs{Post: gameURL(v.Game.ID, "/undo"), Target: "#board", Swap: htmx.OuterHTML},
+		Text:     "↶",
+	}
 }
 
 // celebration shows the banners of a decided bull-off and of a won leg or set; the visit's
 // score, also a bust or a 180, shows over the board (visitScoreView).
-func celebration(v service.GameView, p progress) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var bullOff m.Component = m.Fragment()
-		if player, decided := bullOffDecided(v, p); decided {
-			bullOff = h.Div{
-				Class: "mb-4 animate-dart-in rounded-2xl bg-gradient-to-r from-board-red to-board-green px-4 py-3 text-center font-display text-3xl font-extrabold uppercase text-board-cream shadow-lg",
-				Text:  t.Starts(playerName(ctx, v, player)),
-			}
+func celebration(ctx context.Context, v service.GameView, p progress) m.Component {
+	t := T(ctx)
+	var bullOff m.Component = m.Fragment()
+	if player, decided := bullOffDecided(v, p); decided {
+		bullOff = h.Div{
+			Class: "mb-4 animate-dart-in rounded-2xl bg-gradient-to-r from-board-red to-board-green px-4 py-3 text-center font-display text-3xl font-extrabold uppercase text-board-cream shadow-lg",
+			Text:  t.Starts(playerName(ctx, v, player)),
 		}
-		var winner m.Component = m.Fragment()
-		if p.SetWinner != nil {
-			winner = h.Div{
-				Class: "mb-4 animate-dart-in rounded-2xl bg-gradient-to-r from-sky-300 to-sky-500 px-4 py-3 text-center font-display text-3xl font-extrabold uppercase text-pub-950 shadow-lg shadow-sky-500/30",
-				Text:  t.SetTo(playerName(ctx, v, *p.SetWinner)),
-			}
-		} else if p.LegWinner != nil {
-			winner = h.Div{
-				Class: "mb-4 animate-dart-in rounded-2xl bg-gradient-to-r from-amber-300 to-amber-500 px-4 py-3 text-center font-display text-3xl font-extrabold uppercase text-pub-950 shadow-lg shadow-amber-500/30",
-				Text:  t.LegTo(playerName(ctx, v, *p.LegWinner)),
-			}
+	}
+	var winner m.Component = m.Fragment()
+	if p.SetWinner != nil {
+		winner = h.Div{
+			Class: "mb-4 animate-dart-in rounded-2xl bg-gradient-to-r from-sky-300 to-sky-500 px-4 py-3 text-center font-display text-3xl font-extrabold uppercase text-pub-950 shadow-lg shadow-sky-500/30",
+			Text:  t.SetTo(playerName(ctx, v, *p.SetWinner)),
 		}
-		return m.Fragment(
-			bullOff,
-			winner,
-		)
-	})
+	} else if p.LegWinner != nil {
+		winner = h.Div{
+			Class: "mb-4 animate-dart-in rounded-2xl bg-gradient-to-r from-amber-300 to-amber-500 px-4 py-3 text-center font-display text-3xl font-extrabold uppercase text-pub-950 shadow-lg shadow-amber-500/30",
+			Text:  t.LegTo(playerName(ctx, v, *p.LegWinner)),
+		}
+	}
+	return m.Fragment(
+		bullOff,
+		winner,
+	)
 }
 
 // targetMarks highlights the fields to hit: the next one in around the clock or segment training, the open
@@ -690,22 +673,20 @@ func targetMarks(targets []boardGoal) m.Component {
 // new (effect-transient, see sounds.js). It sits in the board's column, which is relative,
 // and takes no clicks. A dark outline around the letters (text-outline) keeps it legible on
 // the cream fields; the label shrinks to the board's width (fitText).
-func visitScoreView(v service.GameView, p progress) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		if score, ok := visitScore(T(ctx), v, p); ok {
-			return h.Div{
-				Class: "effect-transient @container pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4",
-				Role:  "status",
+func visitScoreView(t Texts, v service.GameView, p progress) m.Component {
+	if score, ok := visitScore(t, v, p); ok {
+		return h.Div{
+			Class: "effect-transient @container pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4",
+			Role:  "status",
+		}.With(
+			h.Div{
+				Class: h.Classes("text-outline font-number font-extrabold uppercase leading-none", visitScoreClasses(score)),
 			}.With(
-				h.Div{
-					Class: h.Classes("text-outline font-number font-extrabold uppercase leading-none", visitScoreClasses(score)),
-				}.With(
-					fitText(score.Value, "14rem"),
-				),
-			)
-		}
-		return m.Fragment()
-	})
+				fitText(score.Value, "14rem"),
+			),
+		)
+	}
+	return m.Fragment()
 }
 
 // dartboardView draws the board with the darts of the current turn and the fields to
@@ -828,186 +809,183 @@ func dartboardView(v service.GameView, p progress, action string) m.Component {
 }
 
 // gameStats shows the statistics of all players in this game.
-func gameStats(v service.GameView) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var rows m.Component = m.Fragment()
-		switch st := v.State.(type) {
-		case x01.State:
-			var headings []m.Component
-			for i := range x01.TurnScores {
-				headings = append(headings, h.Th{Class: "py-2 text-right font-semibold", Text: turnLabel(i)})
+func gameStats(ctx context.Context, v service.GameView) m.Component {
+	if !hasTurns(v) {
+		return m.Fragment()
+	}
+	t := T(ctx)
+	var rows m.Component = m.Fragment()
+	switch st := v.State.(type) {
+	case x01.State:
+		var headings []m.Component
+		for i := range x01.TurnScores {
+			headings = append(headings, h.Th{Class: "py-2 text-right font-semibold", Text: turnLabel(i)})
+		}
+		var x01Rows []m.Component
+		for _, ps := range st.Players {
+			var scores []m.Component
+			for _, n := range ps.Stats.Turns {
+				scores = append(scores, h.Td{Class: "py-2 text-right", Text: strconv.Itoa(n)})
 			}
-			var x01Rows []m.Component
-			for _, ps := range st.Players {
-				var scores []m.Component
-				for _, n := range ps.Stats.Turns {
-					scores = append(scores, h.Td{Class: "py-2 text-right", Text: strconv.Itoa(n)})
-				}
-				x01Rows = append(x01Rows, h.Tr{}.With(
-					h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
-					h.Td{Class: "py-2 text-right", Text: t.Decimal(ps.Stats.Average)},
-					h.Td{Class: "py-2 text-right", Text: strconv.Itoa(ps.Stats.Darts)},
-					h.Td{Class: "py-2 text-right", Text: strconv.FormatUint(ps.Stats.HighestTurn, 10)},
-					m.Fragment(scores...),
-				),
-				)
-			}
-			rows = m.Fragment(
-				h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-					h.Tr{}.With(
-						h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-						h.Th{Class: "py-2 text-right font-semibold", Title: t.AverageHint(), Text: "Ø"},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Highest()},
-						m.Fragment(headings...),
-					),
-				),
-				h.Tbody{Class: "divide-y divide-white/5"}.With(x01Rows...),
-			)
-		case targetGame:
-			var targetRows []m.Component
-			for i := 0; i < st.PlayerCount(); i++ {
-				id, _, stats := st.TargetPlayer(i)
-				targetRows = append(targetRows, hitStatsRow(v, id, stats.Darts, stats.Hits, stats.HitRate))
-			}
-			rows = m.Fragment(
-				hitStatsHeader(),
-				h.Tbody{Class: "divide-y divide-white/5"}.With(targetRows...),
-			)
-		case cricket.State:
-			var cricketRows []m.Component
-			for _, ps := range st.Players {
-				cricketRows = append(cricketRows, h.Tr{}.With(
-					h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
-					h.Td{Class: "py-2 text-right"}.With(
-						h.Text(strconv.Itoa(ps.Stats.Darts)),
-						h.Text(" "),
-						h.Text("/ "),
-						h.Text(strconv.Itoa(ps.Stats.Marks)),
-					),
-					h.Td{Class: "py-2 text-right", Text: t.Decimal(ps.Stats.MPR)},
-				),
-				)
-			}
-			rows = m.Fragment(
-				h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-					h.Tr{}.With(
-						h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.DartsMarks()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.MPR()},
-					),
-				),
-				h.Tbody{Class: "divide-y divide-white/5"}.With(cricketRows...),
-			)
-		case freethrow.State:
-			var freeRows []m.Component
-			for _, ps := range st.Players {
-				freeRows = append(freeRows, h.Tr{}.With(
-					h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
-					h.Td{Class: "py-2 text-right", Text: strconv.Itoa(ps.Stats.Darts)},
-				),
-				)
-			}
-			rows = m.Fragment(
-				h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-					h.Tr{}.With(
-						h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
-					),
-				),
-				h.Tbody{Class: "divide-y divide-white/5"}.With(freeRows...),
+			x01Rows = append(x01Rows, h.Tr{}.With(
+				h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
+				h.Td{Class: "py-2 text-right", Text: t.Decimal(ps.Stats.Average)},
+				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(ps.Stats.Darts)},
+				h.Td{Class: "py-2 text-right", Text: strconv.FormatUint(ps.Stats.HighestTurn, 10)},
+				m.Fragment(scores...),
+			),
 			)
 		}
-		var heatmaps []m.Component
-		for _, id := range v.Game.PlayerIDs() {
-			var playerHeat m.Component = m.Fragment()
-			if heat := gameHeat(v, id); heat.Darts > 0 {
-				playerHeat = h.Div{Class: "mt-6"}.With(
-					h.H3{Class: "font-display text-xl font-semibold uppercase tracking-wide", Text: playerName(ctx, v, id)},
-					heatmap(heat),
-				)
-			}
-			heatmaps = append(heatmaps, playerHeat)
-		}
-		return panelSection("mt-6").With(
-			h.H2{
-				Class: "mb-3 font-display text-2xl font-extrabold uppercase tracking-wide text-board-cream",
-				Text:  t.Statistics(),
-			},
-			h.Div{Class: "overflow-x-auto"}.With(h.Table{Class: "w-full text-sm tabular-nums"}.With(rows)),
-			m.Fragment(heatmaps...),
+		rows = m.Fragment(
+			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
+				h.Tr{}.With(
+					h.Th{Class: "py-2 font-semibold", Text: t.Player()},
+					h.Th{Class: "py-2 text-right font-semibold", Title: t.AverageHint(), Text: "Ø"},
+					h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
+					h.Th{Class: "py-2 text-right font-semibold", Text: t.Highest()},
+					m.Fragment(headings...),
+				),
+			),
+			h.Tbody{Class: "divide-y divide-white/5"}.With(x01Rows...),
 		)
-	})
+	case targetGame:
+		var targetRows []m.Component
+		for i := 0; i < st.PlayerCount(); i++ {
+			id, _, stats := st.TargetPlayer(i)
+			targetRows = append(targetRows, hitStatsRow(ctx, v, id, stats.Darts, stats.Hits, stats.HitRate))
+		}
+		rows = m.Fragment(
+			hitStatsHeader(t),
+			h.Tbody{Class: "divide-y divide-white/5"}.With(targetRows...),
+		)
+	case cricket.State:
+		var cricketRows []m.Component
+		for _, ps := range st.Players {
+			cricketRows = append(cricketRows, h.Tr{}.With(
+				h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
+				h.Td{Class: "py-2 text-right"}.With(
+					h.Text(strconv.Itoa(ps.Stats.Darts)),
+					h.Text(" "),
+					h.Text("/ "),
+					h.Text(strconv.Itoa(ps.Stats.Marks)),
+				),
+				h.Td{Class: "py-2 text-right", Text: t.Decimal(ps.Stats.MPR)},
+			),
+			)
+		}
+		rows = m.Fragment(
+			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
+				h.Tr{}.With(
+					h.Th{Class: "py-2 font-semibold", Text: t.Player()},
+					h.Th{Class: "py-2 text-right font-semibold", Text: t.DartsMarks()},
+					h.Th{Class: "py-2 text-right font-semibold", Text: t.MPR()},
+				),
+			),
+			h.Tbody{Class: "divide-y divide-white/5"}.With(cricketRows...),
+		)
+	case freethrow.State:
+		var freeRows []m.Component
+		for _, ps := range st.Players {
+			freeRows = append(freeRows, h.Tr{}.With(
+				h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
+				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(ps.Stats.Darts)},
+			),
+			)
+		}
+		rows = m.Fragment(
+			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
+				h.Tr{}.With(
+					h.Th{Class: "py-2 font-semibold", Text: t.Player()},
+					h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
+				),
+			),
+			h.Tbody{Class: "divide-y divide-white/5"}.With(freeRows...),
+		)
+	}
+	var heatmaps []m.Component
+	for _, id := range v.Game.PlayerIDs() {
+		if heat := gameHeat(v, id); heat.Darts > 0 {
+			heatmaps = append(heatmaps, h.Div{Class: "mt-6"}.With(
+				h.H3{Class: "font-display text-xl font-semibold uppercase tracking-wide", Text: playerName(ctx, v, id)},
+				heatmap(t, heat),
+			))
+		}
+	}
+	return panelSection("mt-6").With(
+		h.H2{
+			Class: "mb-3 font-display text-2xl font-extrabold uppercase tracking-wide text-board-cream",
+			Text:  t.Statistics(),
+		},
+		h.Div{Class: "overflow-x-auto"}.With(h.Table{Class: "w-full text-sm tabular-nums"}.With(rows)),
+		m.Fragment(heatmaps...),
+	)
 }
 
 // playerCard shows the player whose turn it is (or the winner) in large: the main value
 // (rest, target) and a second key figure next to it. With more than one leg or set to
 // win, it shows those won as dots.
-func playerCard(v service.GameView, p progress, l playerLine, keypad bool) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		winner := p.isWinner(l.ID)
-		accent := playerAccent(v, l.ID)
-		var badge m.Component
-		if winner {
-			badge = h.Span{
-				Class: "rounded-full bg-amber-400 px-3 py-0.5 font-display text-lg font-extrabold uppercase text-pub-950",
-				Text:  t.Win(),
-			}
-		} else {
-			badge = h.Span{
-				Class: h.Classes(
-					"rounded-full px-3 py-0.5 font-display text-lg font-extrabold uppercase text-board-cream",
-					accent.Badge,
-				),
-				Text: t.ToThrow(),
-			}
+func playerCard(ctx context.Context, v service.GameView, p progress, l playerLine, keypad bool) m.Component {
+	t := T(ctx)
+	winner := p.isWinner(l.ID)
+	accent := playerAccent(v, l.ID)
+	var badge m.Component
+	if winner {
+		badge = h.Span{
+			Class: "rounded-full bg-amber-400 px-3 py-0.5 font-display text-lg font-extrabold uppercase text-pub-950",
+			Text:  t.Win(),
 		}
-		var stat m.Component = m.Fragment()
-		if l.Stat != "" {
-			stat = h.Div{Class: "text-right"}.With(
-				h.Div{Class: "font-number text-3xl leading-none font-semibold tabular-nums text-white/90", Text: l.Stat},
-				h.Div{Class: "mt-1 text-xs uppercase tracking-widest text-white/50", Text: l.StatCaption},
-			)
-		}
-		var marks m.Component = m.Fragment()
-		if st, ok := v.State.(cricket.State); ok {
-			marks = cricketMarks(st, l.ID, false)
-		}
-		tiles := p.running() && !p.BullingOff && !winner
-		var controls m.Component = m.Fragment()
-		if tiles || v.CanThrow {
-			// The darts of the visit, with the way to take the last dart back next to them.
-			controls = h.Div{Class: "mt-4 flex items-center gap-2"}.With(
-				h.Div{Class: "min-w-0 flex-1"}.With(m.If(tiles, dartTiles(v, p, keypad))),
-				m.If(v.CanThrow, undoButton(v)),
-			)
-		}
-		return h.Div{
+	} else {
+		badge = h.Span{
 			Class: h.Classes(
-				"relative rounded-3xl border p-5 transition-colors duration-300",
-				h.ClassIf(!winner, "bg-gradient-to-br to-pub-900 animate-glow "+accent.Card),
-				h.ClassIf(winner, "border-amber-400/80 bg-gradient-to-br from-amber-400/25 to-pub-900 [--glow-color:var(--color-amber-400)] animate-glow"),
+				"rounded-full px-3 py-0.5 font-display text-lg font-extrabold uppercase text-board-cream",
+				accent.Badge,
 			),
-		}.With(
-			h.Div{Class: "flex items-center justify-between gap-2"}.With(
-				h.Span{Class: "truncate font-display text-2xl font-semibold uppercase tracking-wide", Text: playerName(ctx, v, l.ID)},
-				playerBoardTag(v, l.ID),
-				legDots(v, l),
-				badge,
-			),
-			h.Div{Class: "mt-2 flex items-end justify-between gap-3"}.With(
-				h.Div{}.With(
-					h.Div{Class: "font-number text-6xl leading-none font-extrabold tabular-nums sm:text-7xl", Text: l.Value},
-					h.Div{Class: "mt-1 text-xs uppercase tracking-widest text-white/50", Text: l.Caption},
-				),
-				stat,
-			),
-			marks,
-			controls,
+			Text: t.ToThrow(),
+		}
+	}
+	var stat m.Component = m.Fragment()
+	if l.Stat != "" {
+		stat = h.Div{Class: "text-right"}.With(
+			h.Div{Class: "font-number text-3xl leading-none font-semibold tabular-nums text-white/90", Text: l.Stat},
+			h.Div{Class: "mt-1 text-xs uppercase tracking-widest text-white/50", Text: l.StatCaption},
 		)
-	})
+	}
+	var marks m.Component = m.Fragment()
+	if st, ok := v.State.(cricket.State); ok {
+		marks = cricketMarks(t, st, l.ID, false)
+	}
+	tiles := p.running() && !p.BullingOff && !winner
+	var controls m.Component = m.Fragment()
+	if tiles || v.CanThrow {
+		// The darts of the visit, with the way to take the last dart back next to them.
+		controls = h.Div{Class: "mt-4 flex items-center gap-2"}.With(
+			h.Div{Class: "min-w-0 flex-1"}.With(m.If(tiles, dartTiles(v, p, keypad))),
+			undoButton(t, v),
+		)
+	}
+	return h.Div{
+		Class: h.Classes(
+			"relative rounded-3xl border p-5 transition-colors duration-300",
+			h.ClassIf(!winner, "bg-gradient-to-br to-pub-900 animate-glow "+accent.Card),
+			h.ClassIf(winner, "border-amber-400/80 bg-gradient-to-br from-amber-400/25 to-pub-900 [--glow-color:var(--color-amber-400)] animate-glow"),
+		),
+	}.With(
+		h.Div{Class: "flex items-center justify-between gap-2"}.With(
+			h.Span{Class: "truncate font-display text-2xl font-semibold uppercase tracking-wide", Text: playerName(ctx, v, l.ID)},
+			playerBoardTag(v, l.ID),
+			legDots(t, v, l),
+			badge,
+		),
+		h.Div{Class: "mt-2 flex items-end justify-between gap-3"}.With(
+			h.Div{}.With(
+				h.Div{Class: "font-number text-6xl leading-none font-extrabold tabular-nums sm:text-7xl", Text: l.Value},
+				h.Div{Class: "mt-1 text-xs uppercase tracking-widest text-white/50", Text: l.Caption},
+			),
+			stat,
+		),
+		marks,
+		controls,
+	)
 }
 
 // playerBoardTag shows the board a player throws on, in games where the players have
@@ -1023,104 +1001,100 @@ func playerBoardTag(v service.GameView, id int64) m.Component {
 }
 
 // playerRow shows a player who waits, in one compact line; next marks who throws next.
-func playerRow(v service.GameView, p progress, l playerLine, next bool) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		var badge m.Component = m.Fragment()
-		if l.Left {
-			badge = h.Div{Class: "text-xs font-semibold uppercase tracking-widest text-white/40", Text: T(ctx).PlayerLeft()}
-		} else if next {
-			badge = h.Div{Class: "text-xs font-semibold uppercase tracking-widest text-emerald-300/80", Text: T(ctx).Next()}
-		}
-		var marks m.Component = m.Fragment()
-		if st, ok := v.State.(cricket.State); ok {
-			marks = cricketMarks(st, l.ID, true)
-		}
-		// The player's last turn, as part of their tile.
-		var lastVisit m.Component = m.Fragment()
-		if t, ok := lastTurnOf(T(ctx), v, l.ID); ok {
-			lastVisit = h.Div{Class: "mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"}.With(
-				turnDartsList(T(ctx), v, t.Darts, true),
-				m.If(t.Value != "", h.Span{
-					Class: h.Classes(
-						"text-white/60",
-						h.ClassIf(t.Bust, "rounded-full bg-board-red/25 px-2 py-0.5 text-xs font-semibold text-red-300"),
-						h.ClassIf(t.Strong, "font-number text-lg font-extrabold text-amber-300"),
-					),
-					Text: t.Value,
-				}),
-			)
-		}
-		var stat m.Component = m.Fragment()
-		if l.Stat != "" {
-			stat = h.Div{Class: "text-right lg:max-xl:hidden"}.With(
-				h.Div{Class: "font-number text-xl leading-none font-semibold tabular-nums text-white/70", Text: l.Stat},
-				h.Div{Class: "text-[0.65rem] uppercase tracking-widest text-white/40", Text: l.StatCaption},
-			)
-		}
-		return h.Div{
-			Class: h.Classes(
-				"flex items-center gap-3 rounded-2xl border border-white/10 bg-pub-900/70 px-4 py-2",
-				h.ClassIf(!next && p.running() && !l.Left, "opacity-60"),
-				h.ClassIf(l.Left, "opacity-40"),
-			),
-		}.With(
-			h.Div{Class: "min-w-0 flex-1"}.With(
-				h.Div{Class: "flex items-center gap-2"}.With(
-					h.Span{Class: "truncate font-display text-xl font-semibold uppercase tracking-wide", Text: playerName(ctx, v, l.ID)},
-					playerBoardTag(v, l.ID),
-					legDots(v, l),
+func playerRow(ctx context.Context, v service.GameView, p progress, l playerLine, next bool) m.Component {
+	texts := T(ctx)
+	var badge m.Component = m.Fragment()
+	if l.Left {
+		badge = h.Div{Class: "text-xs font-semibold uppercase tracking-widest text-white/40", Text: texts.PlayerLeft()}
+	} else if next {
+		badge = h.Div{Class: "text-xs font-semibold uppercase tracking-widest text-emerald-300/80", Text: texts.Next()}
+	}
+	var marks m.Component = m.Fragment()
+	if st, ok := v.State.(cricket.State); ok {
+		marks = cricketMarks(texts, st, l.ID, true)
+	}
+	// The player's last turn, as part of their tile.
+	var lastVisit m.Component = m.Fragment()
+	if t, ok := lastTurnOf(texts, v, l.ID); ok {
+		lastVisit = h.Div{Class: "mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"}.With(
+			turnDartsList(texts, v, t.Darts, true),
+			m.If(t.Value != "", h.Span{
+				Class: h.Classes(
+					"text-white/60",
+					h.ClassIf(t.Bust, "rounded-full bg-board-red/25 px-2 py-0.5 text-xs font-semibold text-red-300"),
+					h.ClassIf(t.Strong, "font-number text-lg font-extrabold text-amber-300"),
 				),
-				badge,
-				marks,
-				lastVisit,
-			),
-			stat,
-			h.Div{Class: "w-20 text-right"}.With(
-				h.Div{Class: "font-number text-4xl leading-none font-extrabold tabular-nums", Text: l.Value},
-				h.Div{Class: "text-[0.65rem] uppercase tracking-widest text-white/40", Text: l.Caption},
-			),
+				Text: t.Value,
+			}),
 		)
-	})
+	}
+	var stat m.Component = m.Fragment()
+	if l.Stat != "" {
+		stat = h.Div{Class: "text-right lg:max-xl:hidden"}.With(
+			h.Div{Class: "font-number text-xl leading-none font-semibold tabular-nums text-white/70", Text: l.Stat},
+			h.Div{Class: "text-[0.65rem] uppercase tracking-widest text-white/40", Text: l.StatCaption},
+		)
+	}
+	return h.Div{
+		Class: h.Classes(
+			"flex items-center gap-3 rounded-2xl border border-white/10 bg-pub-900/70 px-4 py-2",
+			h.ClassIf(!next && p.running() && !l.Left, "opacity-60"),
+			h.ClassIf(l.Left, "opacity-40"),
+		),
+	}.With(
+		h.Div{Class: "min-w-0 flex-1"}.With(
+			h.Div{Class: "flex items-center gap-2"}.With(
+				h.Span{Class: "truncate font-display text-xl font-semibold uppercase tracking-wide", Text: playerName(ctx, v, l.ID)},
+				playerBoardTag(v, l.ID),
+				legDots(texts, v, l),
+			),
+			badge,
+			marks,
+			lastVisit,
+		),
+		stat,
+		h.Div{Class: "w-20 text-right"}.With(
+			h.Div{Class: "font-number text-4xl leading-none font-extrabold tabular-nums", Text: l.Value},
+			h.Div{Class: "text-[0.65rem] uppercase tracking-widest text-white/40", Text: l.Caption},
+		),
+	)
 }
 
 // legDots shows the sets a player won (sky squares) and the legs of the current set
 // (amber dots), each with more than one to win.
-func legDots(v service.GameView, l playerLine) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var sets m.Component = m.Fragment()
-		if v.Game.Sets > 1 {
-			var setDots []m.Component
-			for i := range v.Game.Sets {
-				setDots = append(setDots, h.Span{
-					Class: h.Classes(
-						"size-3 rounded-sm",
-						h.ClassIf(i < l.Sets, "bg-sky-400 shadow shadow-sky-400/60"),
-						h.ClassIf(i >= l.Sets, "bg-white/15"),
-					),
-				})
-			}
-			sets = h.Span{Class: "flex gap-1", Title: t.SetsWon(l.Sets)}.With(setDots...)
+func legDots(t Texts, v service.GameView, l playerLine) m.Component {
+	var sets m.Component = m.Fragment()
+	if v.Game.Sets > 1 {
+		var setDots []m.Component
+		for i := range v.Game.Sets {
+			setDots = append(setDots, h.Span{
+				Class: h.Classes(
+					"size-3 rounded-sm",
+					h.ClassIf(i < l.Sets, "bg-sky-400 shadow shadow-sky-400/60"),
+					h.ClassIf(i >= l.Sets, "bg-white/15"),
+				),
+			})
 		}
-		var legs m.Component = m.Fragment()
-		if v.Game.Legs > 1 {
-			var legDots []m.Component
-			for i := range v.Game.Legs {
-				legDots = append(legDots, h.Span{
-					Class: h.Classes(
-						"size-3 rounded-full",
-						h.ClassIf(i < l.Legs, "bg-amber-400 shadow shadow-amber-400/60"),
-						h.ClassIf(i >= l.Legs, "bg-white/15"),
-					),
-				})
-			}
-			legs = h.Span{Class: "flex gap-1", Title: t.LegsWon(l.Legs)}.With(legDots...)
+		sets = h.Span{Class: "flex gap-1", Title: t.SetsWon(l.Sets)}.With(setDots...)
+	}
+	var legs m.Component = m.Fragment()
+	if v.Game.Legs > 1 {
+		var legDots []m.Component
+		for i := range v.Game.Legs {
+			legDots = append(legDots, h.Span{
+				Class: h.Classes(
+					"size-3 rounded-full",
+					h.ClassIf(i < l.Legs, "bg-amber-400 shadow shadow-amber-400/60"),
+					h.ClassIf(i >= l.Legs, "bg-white/15"),
+				),
+			})
 		}
-		return m.Fragment(
-			sets,
-			legs,
-		)
-	})
+		legs = h.Span{Class: "flex gap-1", Title: t.LegsWon(l.Legs)}.With(legDots...)
+	}
+	return m.Fragment(
+		sets,
+		legs,
+	)
 }
 
 // keypad enters a dart (posted to action): choose single, double or triple, then tap the
@@ -1453,22 +1427,19 @@ func turnDartsList(t Texts, v service.GameView, darts []throw.Dart, complete boo
 
 // dartTile shows a dart of the current turn in large; players who may enter darts can tap it to correct it.
 // The dart just thrown flies in.
-func dartTile(v service.GameView, d throw.Dart) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		if mayEditDart(v, d) {
-			return h.Button{
-				Type:  h.ButtonButton,
-				Class: h.Classes(dartTileClasses(v, d), "hover:brightness-110 active:scale-95"),
-				Title: t.Correct(),
-				Ext:   htmx.Attrs{Get: dartEditURL(v, d), Target: "#board", Swap: htmx.OuterHTML},
-			}.With(
-				fitText(gameDartLabel(t, v, d), "2.25rem"),
-			)
-		} else {
-			return h.Span{Class: dartTileClasses(v, d)}.With(fitText(gameDartLabel(t, v, d), "2.25rem"))
-		}
-	})
+func dartTile(t Texts, v service.GameView, d throw.Dart) m.Component {
+	if mayEditDart(v, d) {
+		return h.Button{
+			Type:  h.ButtonButton,
+			Class: h.Classes(dartTileClasses(v, d), "hover:brightness-110 active:scale-95"),
+			Title: t.Correct(),
+			Ext:   htmx.Attrs{Get: dartEditURL(v, d), Target: "#board", Swap: htmx.OuterHTML},
+		}.With(
+			fitText(gameDartLabel(t, v, d), "2.25rem"),
+		)
+	} else {
+		return h.Span{Class: dartTileClasses(v, d)}.With(fitText(gameDartLabel(t, v, d), "2.25rem"))
+	}
 }
 
 // dartLink shows a dart in the history; the player it belongs to can click it to correct it.
@@ -1494,25 +1465,23 @@ func dartLink(t Texts, v service.GameView, d throw.Dart) m.Component {
 
 // freeSlot is a place of the visit that has no dart yet; with add it is the button that
 // shows the keypad for a dart the cameras missed.
-func freeSlot(v service.GameView, add, next bool, classes, title string, content m.Component) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		if add {
-			return h.Button{
-				Type:  h.ButtonButton,
-				Class: h.Classes(classes, "cursor-pointer transition hover:border-white/50 hover:text-white/50"),
-				Title: T(ctx).EnterDart(),
-				Ext:   htmx.Attrs{Get: gameURL(v.Game.ID, "/keypad"), Target: "#board", Swap: htmx.OuterHTML},
-			}.With(
-				content,
-				nextDartBorder(next),
-			)
-		} else {
-			return h.Span{Class: classes, Title: title}.With(
-				content,
-				nextDartBorder(next),
-			)
-		}
-	})
+func freeSlot(t Texts, v service.GameView, add, next bool, classes, title string, content m.Component) m.Component {
+	if add {
+		return h.Button{
+			Type:  h.ButtonButton,
+			Class: h.Classes(classes, "cursor-pointer transition hover:border-white/50 hover:text-white/50"),
+			Title: t.EnterDart(),
+			Ext:   htmx.Attrs{Get: gameURL(v.Game.ID, "/keypad"), Target: "#board", Swap: htmx.OuterHTML},
+		}.With(
+			content,
+			nextDartBorder(next),
+		)
+	} else {
+		return h.Span{Class: classes, Title: title}.With(
+			content,
+			nextDartBorder(next),
+		)
+	}
 }
 
 func nextDartBorder(next bool) m.Component {
@@ -1595,54 +1564,51 @@ func historyTarget(texts Texts, t targets.Turn, training bool) m.Component {
 // cricketMarks is a player's row of the scoreboard: the marks on each number as the usual
 // symbols. A number every player has closed is dead and greyed out; compact is for the
 // tiles of the waiting players.
-func cricketMarks(st cricket.State, id int64, compact bool) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		ps, _ := st.Player(id)
-		var marksByNumber []m.Component
-		for k, n := range st.Targets {
-			closed := ps.Marks[k] >= cricket.MarksToClose
-			marksByNumber = append(marksByNumber, h.Div{
-				Class: h.Classes(
-					"rounded-lg",
-					h.ClassIf(!compact, "py-1"),
-					h.ClassIf(st.Dead(k), "opacity-30"),
-					h.ClassIf(closed, "bg-board-green/25 text-emerald-300"),
-					h.ClassIf(!closed, "bg-white/5"),
-				),
-			}.With(
-				h.Div{
-					Class: h.Classes(
-						"truncate font-semibold uppercase tracking-wider text-white/50",
-						h.ClassIf(!compact, "text-xs"),
-						h.ClassIf(compact, "text-[0.6rem]"),
-					),
-					Text: targetLabel(t, n),
-				},
-				h.Div{
-					Role:  "img",
-					Class: h.Classes("flex items-center justify-center", h.ClassIf(!compact, "h-8"), h.ClassIf(compact, "h-6")),
-					Aria:  &h.Aria{Label: t.NMarks(ps.Marks[k])},
-				}.With(
-					h.Span{Class: h.Classes(h.ClassIf(!compact, "size-8"), h.ClassIf(compact, "size-6"))}.With(
-						cricketMark(ps.Marks[k]),
-					),
-				),
-			),
-			)
-		}
-		return h.Div{
+func cricketMarks(t Texts, st cricket.State, id int64, compact bool) m.Component {
+	ps, _ := st.Player(id)
+	var marksByNumber []m.Component
+	for k, n := range st.Targets {
+		closed := ps.Marks[k] >= cricket.MarksToClose
+		marksByNumber = append(marksByNumber, h.Div{
 			Class: h.Classes(
-				"grid gap-1 text-center",
-				h.ClassIf(len(st.Targets) == 7, "grid-cols-7"),
-				h.ClassIf(len(st.Targets) != 7, "grid-cols-6"),
-				h.ClassIf(!compact, "mt-3"),
-				h.ClassIf(compact, "mt-1"),
+				"rounded-lg",
+				h.ClassIf(!compact, "py-1"),
+				h.ClassIf(st.Dead(k), "opacity-30"),
+				h.ClassIf(closed, "bg-board-green/25 text-emerald-300"),
+				h.ClassIf(!closed, "bg-white/5"),
 			),
 		}.With(
-			m.Fragment(marksByNumber...),
+			h.Div{
+				Class: h.Classes(
+					"truncate font-semibold uppercase tracking-wider text-white/50",
+					h.ClassIf(!compact, "text-xs"),
+					h.ClassIf(compact, "text-[0.6rem]"),
+				),
+				Text: targetLabel(t, n),
+			},
+			h.Div{
+				Role:  "img",
+				Class: h.Classes("flex items-center justify-center", h.ClassIf(!compact, "h-8"), h.ClassIf(compact, "h-6")),
+				Aria:  &h.Aria{Label: t.NMarks(ps.Marks[k])},
+			}.With(
+				h.Span{Class: h.Classes(h.ClassIf(!compact, "size-8"), h.ClassIf(compact, "size-6"))}.With(
+					cricketMark(ps.Marks[k]),
+				),
+			),
+		),
 		)
-	})
+	}
+	return h.Div{
+		Class: h.Classes(
+			"grid gap-1 text-center",
+			h.ClassIf(len(st.Targets) == 7, "grid-cols-7"),
+			h.ClassIf(len(st.Targets) != 7, "grid-cols-6"),
+			h.ClassIf(!compact, "mt-3"),
+			h.ClassIf(compact, "mt-1"),
+		),
+	}.With(
+		m.Fragment(marksByNumber...),
+	)
 }
 
 // cricketMark draws the marks on a cricket number as lines of exact angles: a slash at
@@ -1675,7 +1641,7 @@ func legSeparator(t Texts, v service.GameView, set, leg, columns int) h.Tr {
 		value = m.Fragment(
 			h.Span{Class: "text-sky-300"}.With(
 				h.Text(t.SetN(set)),
-				durationTag(setDuration(st, set, leg)),
+				durationTag(t, setDuration(st, set, leg)),
 			),
 			h.Text(" "),
 			h.Text("·"),
@@ -1688,25 +1654,23 @@ func legSeparator(t Texts, v service.GameView, set, leg, columns int) h.Tr {
 		}.With(
 			value,
 			h.Text(t.LegN(leg)),
-			durationTag(st.Times.Leg(set, leg).Duration()),
+			durationTag(t, st.Times.Leg(set, leg).Duration()),
 		),
 	)
 }
 
 // durationTag shows how long a finished leg or set took, nothing while it goes on.
-func durationTag(d time.Duration) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		if d > 0 {
-			return h.Span{
-				Class: "ml-1 font-number text-sm font-semibold normal-case tracking-normal text-white/50 tabular-nums",
-				Title: T(ctx).Duration(clock(d)),
-			}.With(
-				h.Text("⏱ "),
-				h.Text(clock(d)),
-			)
-		}
-		return m.Fragment()
-	})
+func durationTag(t Texts, d time.Duration) m.Component {
+	if d > 0 {
+		return h.Span{
+			Class: "ml-1 font-number text-sm font-semibold normal-case tracking-normal text-white/50 tabular-nums",
+			Title: t.Duration(clock(d)),
+		}.With(
+			h.Text("⏱ "),
+			h.Text(clock(d)),
+		)
+	}
+	return m.Fragment()
 }
 
 // bullOffPanel shows the bull-off: who throws, the darts so far and, for entering them by
@@ -1719,11 +1683,10 @@ func bullOffPanel(v service.GameView, p progress, keypad bool) m.Component {
 		if darts := p.BullOff; len(darts) > 0 {
 			var entries []m.Component
 			for i, b := range darts {
-				var roundHeading m.Component = m.Fragment()
 				if b.Round > 0 && (i == 0 || darts[i-1].Round != b.Round) {
-					roundHeading = h.Li{Class: "pt-1 text-xs font-semibold uppercase tracking-widest text-white/50", Text: t.BullOffAgain()}
+					entries = append(entries, h.Li{Class: "pt-1 text-xs font-semibold uppercase tracking-widest text-white/50", Text: t.BullOffAgain()})
 				}
-				entries = append(entries, roundHeading,
+				entries = append(entries,
 					h.Li{Class: "flex items-center justify-between gap-2"}.With(
 						h.Span{Class: "font-semibold", Text: playerName(ctx, v, b.PlayerID)},
 						h.Span{Class: "flex items-center gap-2"}.With(
@@ -1789,83 +1752,73 @@ func bullOffKeys(v service.GameView) m.Component {
 
 // ratePlayers lets the viewer give the other players of a finished game a thumb; the one
 // chosen is highlighted, choosing the other replaces it.
-func ratePlayers(v service.GameView, players []player.Player) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		return panelSection("mb-6").With(
-			h.H3{Class: labelClass, Text: t.RatePlayers()},
-			h.Ul{Class: "divide-y divide-white/5"}.With(
-				m.For(players, func(p player.Player) h.Li {
-					up, rated := v.Ratings[p.ID]
-					return h.Li{Class: "flex items-center justify-between gap-3 py-2"}.With(
-						h.Span{Class: "font-semibold", Text: displayName(ctx, p)},
-						h.Span{Class: "flex gap-2"}.With(
-							thumbButton(v.Game.ID, p.ID, true, rated && up),
-							thumbButton(v.Game.ID, p.ID, false, rated && !up),
-						),
-					)
-				}),
-			),
-			h.P{Class: hintClass, Text: t.RatePlayersHint()},
-		)
-	})
+func ratePlayers(ctx context.Context, v service.GameView, players []player.Player) m.Component {
+	t := T(ctx)
+	return panelSection("mb-6").With(
+		h.H3{Class: labelClass, Text: t.RatePlayers()},
+		h.Ul{Class: "divide-y divide-white/5"}.With(
+			m.For(players, func(p player.Player) h.Li {
+				up, rated := v.Ratings[p.ID]
+				return h.Li{Class: "flex items-center justify-between gap-3 py-2"}.With(
+					h.Span{Class: "font-semibold", Text: displayName(ctx, p)},
+					h.Span{Class: "flex gap-2"}.With(
+						thumbButton(t, v.Game.ID, p.ID, true, rated && up),
+						thumbButton(t, v.Game.ID, p.ID, false, rated && !up),
+					),
+				)
+			}),
+		),
+		h.P{Class: hintClass, Text: t.RatePlayersHint()},
+	)
 }
 
-func thumbButton(gameID, playerID int64, up, chosen bool) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		title := t.ThumbDown()
-		if up {
-			title = t.ThumbUp()
-		}
-		var label m.Component
-		if up {
-			label = h.Text("👍")
-		} else {
-			label = h.Text("👎")
-		}
-		return h.Button{
-			Type: h.ButtonButton,
-			Class: h.Classes(
-				"rounded-xl border px-3 py-1.5 text-xl transition active:scale-95",
-				h.ClassIf(chosen, "border-board-cream bg-board-cream/20"),
-				h.ClassIf(!chosen, "border-white/10 bg-pub-800 hover:border-white/30"),
-			),
-			Title: title,
-			Aria:  &h.Aria{Pressed: strconv.FormatBool(chosen), Label: title},
-			Ext: htmx.Attrs{
-				Post:   gameURL(gameID, "/ratings/"+strconv.FormatInt(playerID, 10)),
-				Vals:   thumbValue(up),
-				Target: "#board",
-				Swap:   htmx.OuterHTML,
-			},
-		}.With(
-			label,
-		)
-	})
+func thumbButton(t Texts, gameID, playerID int64, up, chosen bool) m.Component {
+	title := t.ThumbDown()
+	if up {
+		title = t.ThumbUp()
+	}
+	var label m.Component
+	if up {
+		label = h.Text("👍")
+	} else {
+		label = h.Text("👎")
+	}
+	return h.Button{
+		Type: h.ButtonButton,
+		Class: h.Classes(
+			"rounded-xl border px-3 py-1.5 text-xl transition active:scale-95",
+			h.ClassIf(chosen, "border-board-cream bg-board-cream/20"),
+			h.ClassIf(!chosen, "border-white/10 bg-pub-800 hover:border-white/30"),
+		),
+		Title: title,
+		Aria:  &h.Aria{Pressed: strconv.FormatBool(chosen), Label: title},
+		Ext: htmx.Attrs{
+			Post:   gameURL(gameID, "/ratings/"+strconv.FormatInt(playerID, 10)),
+			Vals:   thumbValue(up),
+			Target: "#board",
+			Swap:   htmx.OuterHTML,
+		},
+	}.With(
+		label,
+	)
 }
 
-func hitStatsHeader() m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		return h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-			h.Tr{}.With(
-				h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-				h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
-				h.Th{Class: "py-2 text-right font-semibold", Text: t.Hits()},
-				h.Th{Class: "py-2 text-right font-semibold", Text: t.HitRate()},
-			),
-		)
-	})
+func hitStatsHeader(t Texts) m.Component {
+	return h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
+		h.Tr{}.With(
+			h.Th{Class: "py-2 font-semibold", Text: t.Player()},
+			h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
+			h.Th{Class: "py-2 text-right font-semibold", Text: t.Hits()},
+			h.Th{Class: "py-2 text-right font-semibold", Text: t.HitRate()},
+		),
+	)
 }
 
-func hitStatsRow(v service.GameView, id int64, darts, hits int, rate float64) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		return h.Tr{}.With(
-			h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, id)},
-			h.Td{Class: "py-2 text-right", Text: strconv.Itoa(darts)},
-			h.Td{Class: "py-2 text-right", Text: strconv.Itoa(hits)},
-			h.Td{Class: "py-2 text-right", Text: T(ctx).Percent(rate)},
-		)
-	})
+func hitStatsRow(ctx context.Context, v service.GameView, id int64, darts, hits int, rate float64) m.Component {
+	return h.Tr{}.With(
+		h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, id)},
+		h.Td{Class: "py-2 text-right", Text: strconv.Itoa(darts)},
+		h.Td{Class: "py-2 text-right", Text: strconv.Itoa(hits)},
+		h.Td{Class: "py-2 text-right", Text: T(ctx).Percent(rate)},
+	)
 }

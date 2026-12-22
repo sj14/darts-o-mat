@@ -39,19 +39,19 @@ func Home(model HomeModel) m.Component {
 		}
 		if len(model.Invitations) > 0 {
 			notices = append(notices, invitations(t.Invitations(), m.For(model.Invitations, func(v service.GameView) h.Li {
-				return invitation(gameURL(v.Game.ID, ""), modeLabel(t, v.Game.Settings),
+				return invitation(t, gameURL(v.Game.ID, ""), modeLabel(t, v.Game.Settings),
 					t.WithPlayers(playerNames(ctx, v, v.Game.PlayerIDs())), boardsOfChoices(v.Boards), v.Game.BoardOnly)
 			})))
 		}
 		if len(model.TournamentInvitations) > 0 {
 			notices = append(notices, invitations(t.TournamentInvitations(), m.For(model.TournamentInvitations, func(v service.TournamentView) h.Li {
-				return invitation(tournamentURL(v.Tournament.ID, ""), "🏆 "+formatName(t, v.Tournament.Format),
+				return invitation(t, tournamentURL(v.Tournament.ID, ""), "🏆 "+formatName(t, v.Tournament.Format),
 					modeLabel(t, v.Tournament.Settings)+" · "+t.PlayerCount(len(v.Players)), boardsOfChoices(v.Boards), v.Tournament.BoardOnly)
 			})))
 		}
 		sidebar := h.Div{Class: "flex flex-col gap-6"}.With(HomeFriends(model.Friends.Friends))
 		if len(model.Tournaments) > 0 {
-			sidebar = sidebar.With(panelSection("").With(sectionTitle(t.Tournaments()), tournamentList(model.Tournaments)))
+			sidebar = sidebar.With(panelSection("").With(sectionTitle(t.Tournaments()), tournamentList(t, model.Tournaments)))
 		}
 		if len(model.Games) > 0 {
 			sidebar = sidebar.With(recentGames(ctx, model.Games))
@@ -73,7 +73,7 @@ func HomeFriends(friends []service.Friend) m.Component {
 				h.A{Href: "/friends", Class: linkClass, Text: t.NavFriends()}, h.Text(t.NoFriendsAfter()),
 			)
 		} else {
-			list = friendRows(friendsByPresence(friends))
+			list = friendRows(t, friendsByPresence(friends))
 		}
 		return h.Div{ID: "home-friends", Ext: htmx.Attrs{Get: "/home/friends", Trigger: "every 30s", Swap: htmx.OuterHTML}}.With(
 			panelSection("").With(
@@ -93,29 +93,26 @@ func invitations(title string, rows m.Component) h.Section {
 	)
 }
 
-func invitation(base, title, detail string, boards []board.Board, required bool) h.Li {
+func invitation(t Texts, base, title, detail string, boards []board.Board, required bool) h.Li {
 	return h.Li{Class: "flex flex-wrap items-center justify-between gap-3 py-3"}.With(
 		h.Div{}.With(
 			h.A{Href: base, Class: "font-display text-2xl font-semibold uppercase hover:text-amber-300", Text: title},
 			h.Div{Class: "text-sm text-white/50", Text: detail},
 		),
-		answerInvitation(base, boards, required),
+		answerInvitation(t, base, boards, required),
 	)
 }
 
-func answerInvitation(base string, boards []board.Board, required bool) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		return h.Div{Class: "flex flex-wrap items-center gap-2"}.With(
-			h.Form{Method: h.MethodPost, Action: base + "/accept", Class: "flex items-center gap-2"}.With(
-				boardSelect(boards, required),
-				h.Button{Type: h.ButtonSubmit, Class: btnPrimary, Text: t.Accept()},
-			),
-			h.Form{Method: h.MethodPost, Action: base + "/decline"}.With(
-				h.Button{Type: h.ButtonSubmit, Class: btnDanger, Text: t.Decline()},
-			),
-		)
-	})
+func answerInvitation(t Texts, base string, boards []board.Board, required bool) m.Component {
+	return h.Div{Class: "flex flex-wrap items-center gap-2"}.With(
+		h.Form{Method: h.MethodPost, Action: base + "/accept", Class: "flex items-center gap-2"}.With(
+			boardSelect(t, boards, required),
+			h.Button{Type: h.ButtonSubmit, Class: btnPrimary, Text: t.Accept()},
+		),
+		h.Form{Method: h.MethodPost, Action: base + "/decline"}.With(
+			h.Button{Type: h.ButtonSubmit, Class: btnDanger, Text: t.Decline()},
+		),
+	)
 }
 
 func recentGames(ctx context.Context, views []service.GameView) h.Section {

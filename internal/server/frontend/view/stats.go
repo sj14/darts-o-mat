@@ -30,9 +30,9 @@ func Stats(user string, summaries []stats.Summary, filter stats.Filter) m.Compon
 				)
 			}
 			// A game without a winner has no finished games and no figures, only its heatmap.
-			var x01Stats m.Component = m.Fragment()
+			var figures []m.Component
 			if showMode(filter.Mode, game.ModeX01) && s.X01.Any() {
-				x01Stats = h.Div{}.With(
+				figures = append(figures, h.Div{}.With(
 					h.H3{Class: labelClass, Text: "X01"},
 					h.Div{Class: "mb-3 grid grid-cols-3 gap-2"}.With(
 						statTile(t.Decimal(s.X01.Average), t.Average3()),
@@ -51,11 +51,13 @@ func Stats(user string, summaries []stats.Summary, filter stats.Filter) m.Compon
 						statRow(t.AvgGameTime(), orDash(s.X01.AvgGame > 0, clock(s.X01.AvgGame))),
 						m.If(filter.Opponents == stats.AgainstPeople, statRow(t.LeftEarly(), strconv.Itoa(s.X01.GamesLeft)+" / "+strconv.Itoa(s.X01.TournamentsLeft))),
 					),
-				)
+				))
 			}
-			var cricketStats m.Component = m.Fragment()
+			if showMode(filter.Mode, game.ModeSegmentTraining) && s.SegmentTraining.Any() {
+				figures = append(figures, targetStats(t, s.SegmentTraining, filter))
+			}
 			if showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any() {
-				cricketStats = h.Div{}.With(
+				figures = append(figures, h.Div{}.With(
 					h.H3{Class: labelClass, Text: t.Cricket()},
 					h.Div{Class: "mb-3 grid grid-cols-3 gap-2"}.With(
 						statTile(t.Decimal(s.Cricket.MPR), t.MPR()),
@@ -72,31 +74,27 @@ func Stats(user string, summaries []stats.Summary, filter stats.Filter) m.Compon
 						statRow(t.AvgGameTime(), orDash(s.Cricket.AvgGame > 0, clock(s.Cricket.AvgGame))),
 						m.If(filter.Opponents == stats.AgainstPeople, statRow(t.LeftEarly(), strconv.Itoa(s.Cricket.GamesLeft)+" / "+strconv.Itoa(s.Cricket.TournamentsLeft))),
 					),
-				)
+				))
 			}
+			showEmpty := filter.Mode != stats.TargetTraining && !filter.Mode.NoWinner() && len(figures) == 0
 			panels = append(panels, panelSection("").With(
 				h.H2{Class: "mb-4 font-display text-3xl font-extrabold uppercase tracking-wide text-board-cream"}.With(
 					h.Text(displayName(ctx, s.Player)),
 					m.If(i > 0, h.Span{Class: "font-sans text-base font-normal normal-case text-white/40", Text: t.GuestMark()}),
 					reputation,
 				),
-				m.If(filter.Mode != stats.TargetTraining && !filter.Mode.NoWinner() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeSegmentTraining) && s.SegmentTraining.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()), h.P{Class: "text-white/50", Text: t.NoFinishedGames()}),
-				h.Div{Class: "grid gap-6 md:grid-cols-2"}.With(
-					x01Stats,
-					m.If(showMode(filter.Mode, game.ModeSegmentTraining) && s.SegmentTraining.Any(), targetStats(t.SegmentTraining(), s.SegmentTraining, filter)),
-					cricketStats,
-				),
-				m.If(filter.Mode == stats.TargetTraining || len(s.TargetAttempts) > 0, targetAccuracy(s.TargetAttempts)),
-				heatmap(s.Heat),
-			),
-			)
+				m.If(showEmpty, h.P{Class: "text-white/50", Text: t.NoFinishedGames()}),
+				h.Div{Class: "grid gap-6 md:grid-cols-2"}.With(figures...),
+				targetAccuracy(t, filter.Mode, s.TargetAttempts),
+				heatmap(t, s.Heat),
+			))
 		}
 		return pageLayout(ctx, t.NavStats(), user, m.Fragment(
 			pageTitle(t.NavStats(), t.StatsHint()),
 			h.Div{ID: "stats", Class: "flex flex-col gap-6"}.With(
-				modeFilter(filter),
-				disciplineFilter(filter),
-				opponentsFilter(filter),
+				modeFilter(t, filter),
+				disciplineFilter(t, filter),
+				opponentsFilter(t, filter),
 				m.Fragment(panels...),
 			),
 		))
@@ -105,47 +103,44 @@ func Stats(user string, summaries []stats.Summary, filter stats.Filter) m.Compon
 
 // heatmap shows where the cameras saw a player's darts: the board, faded, under how
 // densely they landed (heatImage).
-func heatmap(heat stats.Heat) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var image m.Component
-		if heat.Darts == 0 {
-			image = h.P{Class: "text-sm text-white/50", Text: t.HeatmapNone()}
-		} else {
-			image = m.Fragment(
-				h.Div{Class: "mx-auto aspect-square w-full max-w-md"}.With(
-					svg.SVG{ViewBox: boardViewBox, Class: "h-full w-full", Role: "img", Aria: &h.Aria{Label: t.Heatmap()}}.With(
-						svg.Circle{CX: "228", CY: "228", R: "226", Fill: "#0b0c0f", Stroke: "#2b2e35", StrokeWidth: "3"},
-						svg.G{Opacity: "0.3"}.With(
-							m.For(boardFields, func(f boardField) svg.Path {
-								return svg.Path{D: f.Path, Fill: f.Fill, Stroke: boardWire, StrokeWidth: "0.8"}
-							}),
-						),
-						heatLayer(heat),
-						m.For(boardNumbers, func(n boardNumber) svg.Text {
-							return svg.Text{
-								X:                n.X,
-								Y:                n.Y,
-								Fill:             "#e9dcc0",
-								FillOpacity:      "0.7",
-								FontSize:         "24",
-								FontFamily:       "ui-sans-serif, system-ui, sans-serif",
-								FontWeight:       "800",
-								TextAnchor:       "middle",
-								DominantBaseline: "central",
-								Text:             n.Text,
-							}
+func heatmap(t Texts, heat stats.Heat) m.Component {
+	var image m.Component
+	if heat.Darts == 0 {
+		image = h.P{Class: "text-sm text-white/50", Text: t.HeatmapNone()}
+	} else {
+		image = m.Fragment(
+			h.Div{Class: "mx-auto aspect-square w-full max-w-md"}.With(
+				svg.SVG{ViewBox: boardViewBox, Class: "h-full w-full", Role: "img", Aria: &h.Aria{Label: t.Heatmap()}}.With(
+					svg.Circle{CX: "228", CY: "228", R: "226", Fill: "#0b0c0f", Stroke: "#2b2e35", StrokeWidth: "3"},
+					svg.G{Opacity: "0.3"}.With(
+						m.For(boardFields, func(f boardField) svg.Path {
+							return svg.Path{D: f.Path, Fill: f.Fill, Stroke: boardWire, StrokeWidth: "0.8"}
 						}),
 					),
+					heatLayer(heat),
+					m.For(boardNumbers, func(n boardNumber) svg.Text {
+						return svg.Text{
+							X:                n.X,
+							Y:                n.Y,
+							Fill:             "#e9dcc0",
+							FillOpacity:      "0.7",
+							FontSize:         "24",
+							FontFamily:       "ui-sans-serif, system-ui, sans-serif",
+							FontWeight:       "800",
+							TextAnchor:       "middle",
+							DominantBaseline: "central",
+							Text:             n.Text,
+						}
+					}),
 				),
-				h.P{Class: "mt-2 text-center text-sm text-white/50", Text: t.HeatmapDarts(heat.Darts)},
-			)
-		}
-		return h.Div{Class: "mt-6"}.With(
-			h.H3{Class: labelClass, Text: t.Heatmap()},
-			image,
+			),
+			h.P{Class: "mt-2 text-center text-sm text-white/50", Text: t.HeatmapDarts(heat.Darts)},
 		)
-	})
+	}
+	return h.Div{Class: "mt-6"}.With(
+		h.H3{Class: labelClass, Text: t.Heatmap()},
+		image,
+	)
 }
 
 // heatLayer is the heatmap's image in the board's drawing, as the statistics page and the
@@ -164,86 +159,75 @@ func heatLayer(heat stats.Heat) m.Component {
 
 // modeFilter narrows the statistics and the heatmaps down to the games of one mode, in
 // its standard discipline.
-func modeFilter(f stats.Filter) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.NavStats()}}.With(
-			statsFilterLink(statsURL(stats.Filter{Opponents: f.Opponents}), f.Mode == "", t.AllModes()),
-			statsFilterLink(statsURL(stats.Filter{Mode: game.ModeX01, Opponents: f.Opponents}), f.Mode == game.ModeX01, "X01"),
-			statsFilterLink(statsURL(stats.Filter{Mode: stats.TargetTraining, Opponents: f.Opponents}), f.ShowsTargetTraining(), t.TargetTraining()),
-			statsFilterLink(statsURL(stats.Filter{Mode: game.ModeCricket, Opponents: f.Opponents}), f.Mode == game.ModeCricket, t.Cricket()),
-			statsFilterLink(statsURL(stats.Filter{Mode: game.ModeFreeThrow, Opponents: f.Opponents}), f.Mode == game.ModeFreeThrow, t.FreeThrow()),
-		)
-	})
+func modeFilter(t Texts, f stats.Filter) m.Component {
+	return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.NavStats()}}.With(
+		statsFilterLink(statsURL(stats.Filter{Opponents: f.Opponents}), f.Mode == "", t.AllModes()),
+		statsFilterLink(statsURL(stats.Filter{Mode: game.ModeX01, Opponents: f.Opponents}), f.Mode == game.ModeX01, "X01"),
+		statsFilterLink(statsURL(stats.Filter{Mode: stats.TargetTraining, Opponents: f.Opponents}), f.ShowsTargetTraining(), t.TargetTraining()),
+		statsFilterLink(statsURL(stats.Filter{Mode: game.ModeCricket, Opponents: f.Opponents}), f.Mode == game.ModeCricket, t.Cricket()),
+		statsFilterLink(statsURL(stats.Filter{Mode: game.ModeFreeThrow, Opponents: f.Opponents}), f.Mode == game.ModeFreeThrow, t.FreeThrow()),
+	)
 }
 
 // disciplineFilter chooses one discipline of the mode (see game.Discipline), only when
 // the mode has more than one.
-func disciplineFilter(f stats.Filter) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		if f.ShowsTargetTraining() {
-			var trainingLinks []m.Component
-			for _, d := range game.Disciplines(game.ModeSegmentTraining) {
-				label := disciplineName(t, game.ModeSegmentTraining, d)
-				if d == game.StandardDiscipline {
-					label = t.SegmentTraining()
-				}
-				trainingLinks = append(trainingLinks, statsFilterLink(statsURL(stats.Filter{Mode: game.ModeSegmentTraining, Discipline: d, Opponents: f.Opponents}), f.Mode == game.ModeSegmentTraining && f.Discipline == d, label))
+func disciplineFilter(t Texts, f stats.Filter) m.Component {
+	if f.ShowsTargetTraining() {
+		var trainingLinks []m.Component
+		for _, d := range game.Disciplines(game.ModeSegmentTraining) {
+			label := disciplineName(t, game.ModeSegmentTraining, d)
+			if d == game.StandardDiscipline {
+				label = t.SegmentTraining()
 			}
-			return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.Disciplines()}}.With(
-				statsFilterLink(statsURL(stats.Filter{Mode: stats.TargetTraining, Opponents: f.Opponents}), f.Mode == stats.TargetTraining, t.AllTargetGames()),
-				m.Fragment(trainingLinks...),
-			)
-		} else if disciplines := game.Disciplines(f.Mode); len(disciplines) > 1 {
-			var disciplineLinks []m.Component
-			for _, d := range disciplines {
-				disciplineLinks = append(disciplineLinks, statsFilterLink(statsURL(stats.Filter{Mode: f.Mode, Discipline: d, Opponents: f.Opponents}), f.Discipline == d, disciplineName(t, f.Mode, d)))
-			}
-			return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.Disciplines()}}.With(
-				m.Fragment(disciplineLinks...),
-			)
+			trainingLinks = append(trainingLinks, statsFilterLink(statsURL(stats.Filter{Mode: game.ModeSegmentTraining, Discipline: d, Opponents: f.Opponents}), f.Mode == game.ModeSegmentTraining && f.Discipline == d, label))
 		}
-		return m.Fragment()
-	})
+		return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.Disciplines()}}.With(
+			statsFilterLink(statsURL(stats.Filter{Mode: stats.TargetTraining, Opponents: f.Opponents}), f.Mode == stats.TargetTraining, t.AllTargetGames()),
+			m.Fragment(trainingLinks...),
+		)
+	} else if disciplines := game.Disciplines(f.Mode); len(disciplines) > 1 {
+		var disciplineLinks []m.Component
+		for _, d := range disciplines {
+			disciplineLinks = append(disciplineLinks, statsFilterLink(statsURL(stats.Filter{Mode: f.Mode, Discipline: d, Opponents: f.Opponents}), f.Discipline == d, disciplineName(t, f.Mode, d)))
+		}
+		return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.Disciplines()}}.With(
+			m.Fragment(disciplineLinks...),
+		)
+	}
+	return m.Fragment()
 }
 
-func targetAccuracy(attempts targets.KindCounts) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		var accuracy m.Component
-		if len(attempts) == 0 {
-			accuracy = h.P{Class: "text-sm text-white/50", Text: t.NoTargetAttempts()}
-		} else {
-			var rows []m.Component
-			for _, segment := range []dartboard.Segment{dartboard.NoSegment, dartboard.Single, dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple, dartboard.Bull} {
-				var row m.Component = m.Fragment()
-				if c := attempts[targets.Kind(segment)]; c.Attempts > 0 {
-					row = statRow(segmentName(t, segment), fmtTargetAccuracy(t, c))
-				}
-				rows = append(rows, row)
+func targetAccuracy(t Texts, mode game.Mode, attempts targets.KindCounts) m.Component {
+	if mode != stats.TargetTraining && len(attempts) == 0 {
+		return m.Fragment()
+	}
+	var accuracy m.Component
+	if len(attempts) == 0 {
+		accuracy = h.P{Class: "text-sm text-white/50", Text: t.NoTargetAttempts()}
+	} else {
+		var rows []m.Component
+		for _, segment := range []dartboard.Segment{dartboard.NoSegment, dartboard.Single, dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple, dartboard.Bull} {
+			if c := attempts[targets.Kind(segment)]; c.Attempts > 0 {
+				rows = append(rows, statRow(segmentName(t, segment), fmtTargetAccuracy(t, c)))
 			}
-			accuracy = m.Fragment(
-				h.P{Class: hintClass, Text: t.TargetAccuracyHint()},
-				h.Dl{Class: "divide-y divide-white/5 text-sm"}.With(rows...),
-			)
 		}
-		return h.Div{Class: "mt-6"}.With(
-			h.H3{Class: labelClass, Text: t.TargetAccuracy()},
-			accuracy,
+		accuracy = m.Fragment(
+			h.P{Class: hintClass, Text: t.TargetAccuracyHint()},
+			h.Dl{Class: "divide-y divide-white/5 text-sm"}.With(rows...),
 		)
-	})
+	}
+	return h.Div{Class: "mt-6"}.With(
+		h.H3{Class: labelClass, Text: t.TargetAccuracy()},
+		accuracy,
+	)
 }
 
 // opponentsFilter shows the games against people or those against bots.
-func opponentsFilter(f stats.Filter) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.Opponents()}}.With(
-			statsFilterLink(statsURL(stats.Filter{Mode: f.Mode, Discipline: f.Discipline, Opponents: stats.AgainstPeople}), f.Opponents == stats.AgainstPeople, t.AgainstPeople()),
-			statsFilterLink(statsURL(stats.Filter{Mode: f.Mode, Discipline: f.Discipline, Opponents: stats.AgainstBots}), f.Opponents == stats.AgainstBots, t.AgainstBots()),
-		)
-	})
+func opponentsFilter(t Texts, f stats.Filter) m.Component {
+	return h.Nav{Class: "flex flex-wrap items-center gap-2", Aria: &h.Aria{Label: t.Opponents()}}.With(
+		statsFilterLink(statsURL(stats.Filter{Mode: f.Mode, Discipline: f.Discipline, Opponents: stats.AgainstPeople}), f.Opponents == stats.AgainstPeople, t.AgainstPeople()),
+		statsFilterLink(statsURL(stats.Filter{Mode: f.Mode, Discipline: f.Discipline, Opponents: stats.AgainstBots}), f.Opponents == stats.AgainstBots, t.AgainstBots()),
+	)
 }
 
 func statsFilterLink(url string, selected bool, label string) m.Component {
@@ -264,26 +248,23 @@ func statsFilterLink(url string, selected bool, label string) m.Component {
 	}
 }
 
-func targetStats(name string, s stats.TargetStats, filter stats.Filter) m.Component {
-	return m.WithContext(func(ctx context.Context) m.Component {
-		t := T(ctx)
-		return h.Div{}.With(
-			h.H3{Class: labelClass, Text: name},
-			h.Div{Class: "mb-3 grid grid-cols-3 gap-2"}.With(
-				statTile(t.Percent(s.HitRate), t.HitRate()),
-				statTile(strconv.Itoa(s.Games), t.Games()),
-				statTile(orDash(s.BestLeg > 0, strconv.Itoa(s.BestLeg)), t.BestLeg()),
-			),
-			h.Dl{Class: "divide-y divide-white/5 text-sm"}.With(
-				statRow(t.GamesWinsLegs(), strconv.Itoa(s.Games)+" / "+strconv.Itoa(s.Wins)+" / "+strconv.Itoa(s.Legs)),
-				m.If(s.Sets > 0, statRow(t.SetsWonLabel(), strconv.Itoa(s.Sets))),
-				m.If(s.Tournaments > 0, statRow(t.TournamentsWon(), strconv.Itoa(s.Tournaments)+" / "+strconv.Itoa(s.TournamentWins))),
-				statRow(t.DartsHits(), strconv.Itoa(s.Darts)+" / "+strconv.Itoa(s.Hits)),
-				statRow(t.BestLeg(), orDash(s.BestLeg > 0, t.NDarts(s.BestLeg))),
-				statRow(t.AvgLegTime(), orDash(s.AvgLeg > 0, clock(s.AvgLeg))),
-				statRow(t.AvgGameTime(), orDash(s.AvgGame > 0, clock(s.AvgGame))),
-				m.If(filter.Opponents == stats.AgainstPeople, statRow(t.LeftEarly(), strconv.Itoa(s.GamesLeft)+" / "+strconv.Itoa(s.TournamentsLeft))),
-			),
-		)
-	})
+func targetStats(t Texts, s stats.TargetStats, filter stats.Filter) m.Component {
+	return h.Div{}.With(
+		h.H3{Class: labelClass, Text: t.SegmentTraining()},
+		h.Div{Class: "mb-3 grid grid-cols-3 gap-2"}.With(
+			statTile(t.Percent(s.HitRate), t.HitRate()),
+			statTile(strconv.Itoa(s.Games), t.Games()),
+			statTile(orDash(s.BestLeg > 0, strconv.Itoa(s.BestLeg)), t.BestLeg()),
+		),
+		h.Dl{Class: "divide-y divide-white/5 text-sm"}.With(
+			statRow(t.GamesWinsLegs(), strconv.Itoa(s.Games)+" / "+strconv.Itoa(s.Wins)+" / "+strconv.Itoa(s.Legs)),
+			m.If(s.Sets > 0, statRow(t.SetsWonLabel(), strconv.Itoa(s.Sets))),
+			m.If(s.Tournaments > 0, statRow(t.TournamentsWon(), strconv.Itoa(s.Tournaments)+" / "+strconv.Itoa(s.TournamentWins))),
+			statRow(t.DartsHits(), strconv.Itoa(s.Darts)+" / "+strconv.Itoa(s.Hits)),
+			statRow(t.BestLeg(), orDash(s.BestLeg > 0, t.NDarts(s.BestLeg))),
+			statRow(t.AvgLegTime(), orDash(s.AvgLeg > 0, clock(s.AvgLeg))),
+			statRow(t.AvgGameTime(), orDash(s.AvgGame > 0, clock(s.AvgGame))),
+			m.If(filter.Opponents == stats.AgainstPeople, statRow(t.LeftEarly(), strconv.Itoa(s.GamesLeft)+" / "+strconv.Itoa(s.TournamentsLeft))),
+		),
+	)
 }
