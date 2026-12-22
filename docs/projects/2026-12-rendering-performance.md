@@ -117,11 +117,59 @@ row construction ran inside rendering, so the latter percentage alone is
 not comparable. Opening anchors accounts for 41% and `mayEditDart` for 3.8%
 (cumulative, overlapping). Start step 3 with editable dart links.
 
+### Recommended follow-up: paginate long game histories
+
+The [game controller](../../internal/server/frontend/controller/games.go)
+renders the board after a throw and on SSE updates. That includes all visits
+in [gameHistory](../../internal/server/frontend/view/game_history.go), even
+when nobody is looking at the oldest darts.
+
+An overlay on `c9114dd` with the pinned library built only the latest 25 of
+200 visits. The game state, statistics and dart log stayed complete. Medians
+of three alternating runs (500 ms, one CPU, 100 rounds, two players):
+
+| Discipline | Full → first page, ms | Uncompressed board HTML, bytes | Allocated bytes/render |
+|---|---:|---:|---:|
+| Around the Clock | 7.15 → 1.28 | 203,920 → 42,601 | 1,843,137 → 326,063 |
+| Segment training | 7.07 → 1.26 | 203,516 → 42,605 | 1,840,252 → 325,982 |
+
+This estimates the potential saving, not a finished pager. It excludes
+controls, requests for older pages, compression and network time. Keep
+the full-history benchmark for comparing renderers; add a separate paged
+case when implementing this.
+
+- [ ] Start with the latest 25 **visits**, not 25 darts. Apply the limit
+  before building rows in all four modes. Hide navigation for short games.
+- [ ] Offer older and newer visits with a stable boundary so an incoming
+  dart cannot shift an older page. Keep the current board live and preserve
+  the reader's place when HTMX or SSE replaces it. Provide a way back to
+  the live history. Avoid rebuilding older pages on every board update.
+- [ ] Keep leg and set headings at page boundaries. Test incomplete turns,
+  corrections, undo, reconnects and access to older darts. Recheck permissions
+  server-side on each request. Keep replay, statistics and exports complete.
+
+Evaluate this independently of library changes. The friend list is much
+smaller in the measured workloads; there is no evidence yet for paging it.
+
 ## 3. Isolate remaining library costs
 
-- [ ] In htmlements, measure attribute buffer growth, URL parsing and HTMX
+- [x] In htmlements, measure attribute buffer growth, URL parsing and HTMX
   extension buffers and duplicate checks independently. Preserve validation
   and escaping. Compare library revisions against the same application commit.
+
+The local workspace compared htmlements `9106789` with the optimized
+attribute builder on `c9114dd` (five alternating pairs, one CPU, 350 ms,
+full history). All 56 HTML responses matched byte for byte. The library
+shares the opening tag buffer with extensions, stores common attribute
+names inline and recognizes simple local paths and fragments before parsing.
+
+| Render | Median time | B/op | Allocs/op |
+|---|---:|---:|---:|
+| Around the Clock, 2 rounds | 406 → 426 µs | 149,588 → 136,209 | 1,376 → 1,206 |
+| Around the Clock, 100 rounds | 4.69 → 3.76 ms | 1,862,947 → 1,393,214 | 17,157 → 11,694 |
+| Segment training, 2 rounds | 385 → 339 µs | 147,107 → 133,728 | 1,340 → 1,170 |
+| Segment training, 100 rounds | 4.88 → 4.10 ms | 1,860,435 → 1,390,702 | 17,121 → 11,658 |
+| Friends, 100 | 912 → 860 µs | 423,774 → 405,701 | 3,971 → 3,841 |
 
 ### Would a lazy `IfFn` help?
 
