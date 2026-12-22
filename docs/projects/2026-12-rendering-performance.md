@@ -204,7 +204,8 @@ early without turns. None explains the cost of 200 visible visits.
 - [x] Compare full boards with templ `e530ff6` using identical
   `BenchmarkTargetGames` source, Go 1.27.4, one CPU, 300 ms, medians of
   five runs alternating order. Workspace: `c9114dd` with htmlements
-  `428bd9a`, no index. The pinned dependency still needs updating.
+  `428bd9a`, no index. `go.mod` now pins this revision for both applications;
+  `flake.nix` uses the corresponding shared `vendorHash`.
 
 | Render | Time, templ → htmlements | B/op | Allocs/op |
 |---|---:|---:|---:|
