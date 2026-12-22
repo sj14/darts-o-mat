@@ -76,14 +76,46 @@ The overlay passed frontend tests and cut time by 13% and bytes by 23% at
 
 ## 2. Measure again
 
-- [ ] Repeat the baseline, both disciplines of `BenchmarkTargetGames` and
+- [x] Repeat the baseline, both disciplines of `BenchmarkTargetGames` and
   `BenchmarkFriends` with the pinned library.
   Profile the 100-round render with `-benchtime=3s -cpuprofile` and
   `-memprofile`, inspect CPU and `alloc_space` with `go tool pprof`.
   Record medians, bytes and allocations for short and long games.
-- [ ] Compare rendered HTML in English and German, including leg boundaries,
+- [x] Compare rendered HTML in English and German, including leg boundaries,
   editing permissions, HTMX attributes, inline text and escaping. Run
   `make generate`, `GOWORK=off go test ./...` and `GOWORK=off go vet ./...`.
+
+### Results, 2026-12-22
+
+`20b6899` → `c9114dd` measures the view cleanup only. Both revisions use
+htmlements `07e0181`, Go 1.27.4, linux/amd64, `GOWORK=off`. Build each test
+binary with `go test -c` and alternate which runs first in five pairs.
+Use `-test.bench='BenchmarkTargetGames/.*/.*/render|BenchmarkFriends'`,
+`-test.run='^$' -test.cpu=1 -test.benchtime=500ms -test.benchmem`.
+Medians below. Absolute timings varied substantially (7.08–13.48 ms for
+100 rounds of Around the Clock after cleanup). Compare within this series,
+not against earlier timings. Small timing differences are inconclusive.
+
+| Render | Time before → after | B/op before → after | Allocs/op before → after |
+|---|---:|---:|---:|
+| Around the Clock, 2 rounds | 639 → 578 µs | 172,896 → 148,228 | 1,535 → 1,376 |
+| Around the Clock, 100 rounds | 8.58 → 7.25 ms | 2,513,040 → 1,842,777 | 20,657 → 17,157 |
+| Segment training, 2 rounds | 618 → 567 µs | 170,079 → 145,747 | 1,487 → 1,340 |
+| Segment training, 100 rounds | 8.64 → 7.17 ms | 2,510,213 → 1,840,259 | 20,609 → 17,121 |
+| Friends, 0 | 133 → 134 µs | 36,763 → 36,811 | 370 → 370 |
+| Friends, 10 | 267 → 273 µs | 75,500 → 75,148 | 750 → 730 |
+| Friends, 100 | 1.44 → 1.43 ms | 424,095 → 420,143 | 4,171 → 3,971 |
+
+Temporary overlays rendered 56 matching byte-for-byte responses across both
+revisions. The X01 case covered three legs in two sets, escaped player
+names and an incomplete visit. Only the two owned darts had HTMX edit
+links; spectators and completed games had none.
+
+The separate 4 s CPU profile for Around the Clock, 100 rounds, attributes
+34% to building `gameHistory` and 56% to rendering table bodies. Previously
+row construction ran inside rendering, so the latter percentage alone is
+not comparable. Opening anchors accounts for 41% and `mayEditDart` for 3.8%
+(cumulative, overlapping). Start step 3 with editable dart links.
 
 ## 3. Isolate remaining library costs
 
