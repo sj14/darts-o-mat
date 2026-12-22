@@ -288,7 +288,6 @@ type boardGoal = targets.Target
 type targetGame interface {
 	game.State
 	TargetTurn(i int) targets.Turn
-	TurnCount() int
 	TargetPlayer(i int) (int64, targets.Target, targets.Stats)
 	PlayerCount() int
 }

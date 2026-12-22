@@ -29,17 +29,10 @@ func GameHistory(ctx context.Context, v service.GameView, end int) m.Component {
 }
 
 func gameHistory(ctx context.Context, v service.GameView, end, size int, preserve bool) m.Component {
-	var total int
-	switch st := v.State.(type) {
-	case x01.State:
-		total = len(st.Turns)
-	case targetGame:
-		total = st.TurnCount()
-	case cricket.State:
-		total = len(st.Turns)
-	case freethrow.State:
-		total = len(st.Turns)
+	if v.State == nil {
+		return m.Fragment()
 	}
+	total := v.State.TurnCount()
 	if total == 0 {
 		return m.Fragment()
 	}
