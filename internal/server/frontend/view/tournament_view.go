@@ -230,9 +230,28 @@ func matchAction(t Texts, v service.TournamentView, match tournament.Match) m.Co
 	return m.Fragment()
 }
 
+func tournamentTable(headings, rows []m.Component) h.Div {
+	return h.Div{Class: "overflow-x-auto"}.With(
+		h.Table{Class: "w-full text-left"}.With(
+			h.Thead{Class: "text-xs uppercase tracking-widest text-white/50"}.With(h.Tr{}.With(headings...)),
+			h.Tbody{Class: "divide-y divide-white/5"}.With(rows...),
+		),
+	)
+}
+
+func tournamentCell(value string) h.Td {
+	return h.Td{Class: "py-2 text-right tabular-nums", Text: value}
+}
+
 // standings shows the table of a round-robin tournament.
 func standings(ctx context.Context, v service.TournamentView) m.Component {
 	t := T(ctx)
+	unit := scoreUnit(t, v.Tournament.Settings)
+	headings := []m.Component{
+		h.Th{Class: "py-2 font-semibold", Text: "#"},
+		h.Th{Class: "py-2 font-semibold", Text: t.Player()},
+		scoreHeading(t.Games()), scoreHeading(t.Wins()), scoreHeading(unit), scoreHeading(t.Difference()),
+	}
 	var rows []m.Component
 	for i, s := range v.State.Standings {
 		rows = append(rows, h.Tr{Class: h.ClassIf(v.State.WinnerID != nil && *v.State.WinnerID == s.PlayerID, "font-bold text-amber-200")}.With(
@@ -241,30 +260,16 @@ func standings(ctx context.Context, v service.TournamentView) m.Component {
 				h.Text(tournamentPlayerName(ctx, v, s.PlayerID)),
 				leftTag(t, v, s.PlayerID),
 			),
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Played)},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Won)},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.For) + ":" + strconv.Itoa(s.Against)},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: signed(s.For - s.Against)},
+			tournamentCell(strconv.Itoa(s.Played)),
+			tournamentCell(strconv.Itoa(s.Won)),
+			tournamentCell(strconv.Itoa(s.For)+":"+strconv.Itoa(s.Against)),
+			tournamentCell(signed(s.For-s.Against)),
 		))
 	}
 	return panelSection("").With(
 		sectionTitle(t.Table()),
-		h.Div{Class: "overflow-x-auto"}.With(
-			h.Table{Class: "w-full text-left"}.With(
-				h.Thead{Class: "text-xs uppercase tracking-widest text-white/50"}.With(
-					h.Tr{}.With(
-						h.Th{Class: "py-2 font-semibold", Text: "#"},
-						h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Games()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Wins()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: scoreUnit(t, v.Tournament.Settings)},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Difference()},
-					),
-				),
-				h.Tbody{Class: "divide-y divide-white/5"}.With(rows...),
-			),
-		),
-		h.P{Class: hintClass, Text: t.TieBreakHint(scoreUnit(t, v.Tournament.Settings))},
+		tournamentTable(headings, rows),
+		h.P{Class: hintClass, Text: t.TieBreakHint(unit)},
 	)
 }
 
@@ -294,84 +299,70 @@ func roundRobinMatches(ctx context.Context, v service.TournamentView) m.Componen
 // tournamentStats shows each player's statistics over the finished games of the tournament.
 func tournamentStats(ctx context.Context, v service.TournamentView) m.Component {
 	t := T(ctx)
-	var headings m.Component
-	switch v.Tournament.Settings.Mode {
+	settings := v.Tournament.Settings
+	headings := []m.Component{
+		h.Th{Class: "py-2 font-semibold", Text: t.Player()},
+		scoreHeading(t.Games()), scoreHeading(t.Wins()), scoreHeading(t.Legs()),
+	}
+	if settings.Sets > 1 {
+		headings = append(headings, scoreHeading(t.Sets()))
+	}
+	switch settings.Mode {
 	case game.ModeX01:
-		headings = m.Fragment(
-			h.Th{Class: "py-2 text-right font-semibold", Text: t.Average3()},
-			h.Th{Class: "py-2 text-right font-semibold", Text: t.Highest()},
-			h.Th{Class: "py-2 text-right font-semibold", Text: "180"},
-			h.Th{Class: "py-2 text-right font-semibold", Text: t.Finish()},
-		)
+		headings = append(headings, scoreHeading(t.Average3()), scoreHeading(t.Highest()), scoreHeading("180"), scoreHeading(t.Finish()))
 	case game.ModeCricket:
-		headings = h.Th{Class: "py-2 text-right font-semibold", Text: t.MPR()}
+		headings = append(headings, scoreHeading(t.MPR()))
 	default:
-		headings = h.Th{Class: "py-2 text-right font-semibold", Text: t.HitRate()}
+		headings = append(headings, scoreHeading(t.HitRate()))
+	}
+	headings = append(headings, scoreHeading(t.BestLeg()))
+	rows := make([]m.Component, 0, len(v.Stats))
+	for _, s := range v.Stats {
+		rows = append(rows, tournamentStatsRow(ctx, t, settings, s))
 	}
 	return panelSection("").With(
 		sectionTitle(t.Statistics()),
-		h.Div{Class: "overflow-x-auto"}.With(
-			h.Table{Class: "w-full text-left"}.With(
-				h.Thead{Class: "text-xs uppercase tracking-widest text-white/50"}.With(
-					h.Tr{}.With(
-						h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Games()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Wins()},
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.Legs()},
-						m.If(v.Tournament.Settings.Sets > 1, h.Th{Class: "py-2 text-right font-semibold", Text: t.Sets()}),
-						headings,
-						h.Th{Class: "py-2 text-right font-semibold", Text: t.BestLeg()},
-					),
-				),
-				h.Tbody{Class: "divide-y divide-white/5"}.With(
-					m.For(v.Stats, func(s stats.Summary) m.Component {
-						return tournamentStatsRow(ctx, v, s)
-					}),
-				),
-			),
-		),
+		tournamentTable(headings, rows),
 		h.P{Class: hintClass, Text: t.TournamentStatsHint()},
 	)
 }
 
-func tournamentStatsRow(ctx context.Context, v service.TournamentView, s stats.Summary) m.Component {
-	t := T(ctx)
-	var cells m.Component = m.Fragment()
-	switch v.Tournament.Settings.Mode {
+func tournamentStatsRow(ctx context.Context, t Texts, settings game.Settings, s stats.Summary) h.Tr {
+	name := h.Td{Class: "py-2", Text: displayName(ctx, s.Player)}
+	var record stats.Record
+	var scores []string
+	switch settings.Mode {
 	case game.ModeX01:
-		cells = m.Fragment(
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.X01.Games)},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.X01.Wins)},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.X01.Legs)},
-			m.If(v.Tournament.Settings.Sets > 1, h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.X01.Sets)}),
-			h.Td{Class: "py-2 text-right tabular-nums", Text: orDash(s.X01.Darts > 0, t.Decimal(s.X01.Average))},
-			h.Td{
-				Class: "py-2 text-right tabular-nums",
-				Text:  orDash(s.X01.Darts > 0, strconv.FormatUint(s.X01.HighestTurn, 10)),
-			},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.X01.Turns.Of180())},
-			h.Td{
-				Class: "py-2 text-right tabular-nums",
-				Text:  orDash(s.X01.HighestCheckout > 0, strconv.FormatUint(s.X01.HighestCheckout, 10)),
-			},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: orDash(s.X01.BestLeg > 0, strconv.Itoa(s.X01.BestLeg))},
-		)
+		record = s.X01.Record
+		scores = []string{
+			orDash(s.X01.Darts > 0, t.Decimal(s.X01.Average)),
+			orDash(s.X01.Darts > 0, strconv.FormatUint(s.X01.HighestTurn, 10)),
+			strconv.Itoa(s.X01.Turns.Of180()),
+			orDash(s.X01.HighestCheckout > 0, strconv.FormatUint(s.X01.HighestCheckout, 10)),
+		}
 	case game.ModeCricket:
-		cells = m.Fragment(
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Cricket.Games)},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Cricket.Wins)},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Cricket.Legs)},
-			m.If(v.Tournament.Settings.Sets > 1, h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Cricket.Sets)}),
-			h.Td{Class: "py-2 text-right tabular-nums", Text: orDash(s.Cricket.Darts > 0, t.Decimal(s.Cricket.MPR))},
-			h.Td{Class: "py-2 text-right tabular-nums", Text: orDash(s.Cricket.BestLeg > 0, strconv.Itoa(s.Cricket.BestLeg))},
-		)
+		record = s.Cricket.Record
+		scores = []string{orDash(s.Cricket.Darts > 0, t.Decimal(s.Cricket.MPR))}
 	case game.ModeSegmentTraining:
-		cells = targetTournamentStats(t, s.SegmentTraining, v.Tournament.Settings.Sets > 1)
+		record = s.SegmentTraining.Record
+		scores = []string{orDash(s.SegmentTraining.Darts > 0, t.Percent(s.SegmentTraining.HitRate))}
+	default:
+		return h.Tr{}.With(name)
 	}
-	return h.Tr{}.With(
-		h.Td{Class: "py-2", Text: displayName(ctx, s.Player)},
-		cells,
-	)
+	cells := []m.Component{
+		name,
+		tournamentCell(strconv.Itoa(record.Games)),
+		tournamentCell(strconv.Itoa(record.Wins)),
+		tournamentCell(strconv.Itoa(record.Legs)),
+	}
+	if settings.Sets > 1 {
+		cells = append(cells, tournamentCell(strconv.Itoa(record.Sets)))
+	}
+	for _, score := range scores {
+		cells = append(cells, tournamentCell(score))
+	}
+	cells = append(cells, tournamentCell(orDash(record.BestLeg > 0, strconv.Itoa(record.BestLeg))))
+	return h.Tr{}.With(cells...)
 }
 
 // tournamentList lists tournaments, e.g. the recent ones on the start page.
@@ -388,16 +379,5 @@ func tournamentList(t Texts, views []service.TournamentView) m.Component {
 				),
 			)
 		}),
-	)
-}
-
-func targetTournamentStats(t Texts, s stats.TargetStats, sets bool) m.Component {
-	return m.Fragment(
-		h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Games)},
-		h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Wins)},
-		h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Legs)},
-		m.If(sets, h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Sets)}),
-		h.Td{Class: "py-2 text-right tabular-nums", Text: orDash(s.Darts > 0, t.Percent(s.HitRate))},
-		h.Td{Class: "py-2 text-right tabular-nums", Text: orDash(s.BestLeg > 0, strconv.Itoa(s.BestLeg))},
 	)
 }

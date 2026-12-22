@@ -33,6 +33,17 @@ func panelSection(classes string) h.Section {
 	return h.Section{Class: h.Classes("rounded-3xl border border-white/10 bg-pub-900 p-5 shadow-xl shadow-black/30", classes)}
 }
 
+func scoreHeading(label string) h.Th {
+	return h.Th{Class: "py-2 text-right font-semibold", Text: label}
+}
+
+func gameTable(headings, rows []m.Component) h.Div {
+	return h.Div{Class: "overflow-x-auto"}.With(h.Table{Class: "w-full text-sm tabular-nums"}.With(
+		h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(h.Tr{}.With(headings...)),
+		h.Tbody{Class: "divide-y divide-white/5"}.With(rows...),
+	))
+}
+
 func pageTitle(title, subtitle string) h.Div {
 	return h.Div{Class: "mb-6"}.With(
 		h.H1{Class: "font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream sm:text-5xl", Text: title},

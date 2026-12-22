@@ -9,7 +9,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -69,18 +69,17 @@ func gameHistory(ctx context.Context, v service.GameView, end, size int, preserv
 				h.Td{Class: "py-2 text-right"}.With(rest),
 			)
 		}
-	case targetGame:
+	case segmenttraining.State:
 		shanghai := isShanghai(v.Game.Rules)
 		heading := texts.Hits()
 		if shanghai {
 			heading = texts.Points()
 		}
 		scores = []string{heading, texts.Target()}
-		for i := end - 1; i >= start; i-- {
-			tr := st.TargetTurn(i)
+		for _, tr := range slices.Backward(st.Turns[start:end]) {
 			addVisit(tr.Visit,
 				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(targetVisitScore(tr, shanghai))},
-				h.Td{Class: "py-2 text-right"}.With(historyTarget(texts, tr, v.Game.Mode == game.ModeSegmentTraining)),
+				h.Td{Class: "py-2 text-right"}.With(historyTarget(texts, tr)),
 			)
 		}
 	case cricket.State:
@@ -163,7 +162,7 @@ func historyPanel(t Texts, rows, controls []m.Component, scores ...string) m.Com
 		h.Th{Class: "py-2 font-semibold", Text: t.Darts()},
 	}
 	for _, score := range scores {
-		headings = append(headings, h.Th{Class: "py-2 text-right font-semibold", Text: score})
+		headings = append(headings, scoreHeading(score))
 	}
 	var nav m.Component = m.Fragment()
 	if len(controls) > 0 {
@@ -171,10 +170,7 @@ func historyPanel(t Texts, rows, controls []m.Component, scores ...string) m.Com
 	}
 	return panelSection("mt-6").With(
 		h.H2{Class: "mb-3 font-display text-2xl font-extrabold uppercase tracking-wide text-board-cream", Text: t.History()},
-		h.Div{Class: "overflow-x-auto"}.With(h.Table{Class: "w-full text-sm tabular-nums"}.With(
-			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(h.Tr{}.With(headings...)),
-			h.Tbody{Class: "divide-y divide-white/5"}.With(rows...),
-		)),
+		gameTable(headings, rows),
 		nav,
 	)
 }
@@ -198,7 +194,7 @@ func x01HistoryScore(texts Texts, t x01.Turn) (m.Component, m.Component) {
 	return score, rest
 }
 
-func historyTarget(texts Texts, t targets.Turn, training bool) m.Component {
+func historyTarget(texts Texts, t segmenttraining.Turn) m.Component {
 	if t.Shanghai {
 		return h.Span{Class: "rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-pub-950", Text: texts.Shanghai() + "!"}
 	}
@@ -207,12 +203,12 @@ func historyTarget(texts Texts, t targets.Turn, training bool) m.Component {
 	}
 	if t.From.Number != 0 && t.Target != t.From {
 		return m.Fragment(
-			h.Span{Class: "text-white/40", Text: targetName(texts, t.From, training) + " →"},
+			h.Span{Class: "text-white/40", Text: targetName(texts, t.From) + " →"},
 			h.Text(" "),
-			h.Span{Class: "font-number text-lg font-extrabold text-emerald-300", Text: targetName(texts, t.Target, training)},
+			h.Span{Class: "font-number text-lg font-extrabold text-emerald-300", Text: targetName(texts, t.Target)},
 		)
 	}
-	return h.Text(targetName(texts, t.Target, training))
+	return h.Text(targetName(texts, t.Target))
 }
 
 // turnDartsList lists the darts of a turn in the history, with "…" while the player still

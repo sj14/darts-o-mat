@@ -40,9 +40,15 @@ type CameraPoint struct {
 	Hidden             bool
 }
 
-// eventFrameURL is the download of a camera's whole frame before or after an event.
-func eventFrameURL(id, camera int, kind string) string {
-	return "/event/" + strconv.Itoa(id) + "/cam/" + strconv.Itoa(camera) + "/" + kind + ".jpg"
+func eventURL(id int) string {
+	return "/event/" + strconv.Itoa(id)
+}
+
+func cameraLabel(index int, name string) m.Component {
+	return m.Fragment(
+		h.Span{Style: &h.Style{Color: cameraColor(index)}, Text: "●"},
+		h.Text(" "+name),
+	)
 }
 
 // eventList is the list of the latest detections, newest first.
@@ -64,7 +70,7 @@ func eventList(t Texts, events []EventModel) m.Component {
 			}
 			items = append(items, h.Li{}.With(
 				h.A{
-					Href:  "/event/" + strconv.Itoa(e.ID),
+					Href:  eventURL(e.ID),
 					Class: "flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 transition hover:bg-white/5",
 				}.With(
 					h.Span{Class: "tabular-nums text-white/50", Text: e.Time},
@@ -102,7 +108,7 @@ func EventPage(model EventModel) m.Component {
 		if !model.Takeout {
 			// Computed only on request: it costs as much as the detection.
 			trace = h.P{Class: "mb-4"}.With(
-				h.A{Href: "/event/" + strconv.Itoa(model.ID) + "/trace", Class: h.Classes(btnSecondary, btnSmall), Text: "🔍 " + t.TraceTitle()},
+				h.A{Href: eventURL(model.ID) + "/trace", Class: h.Classes(btnSecondary, btnSmall), Text: "🔍 " + t.TraceTitle()},
 			)
 		}
 		var location m.Component = m.Fragment()
@@ -110,10 +116,7 @@ func EventPage(model EventModel) m.Component {
 			var rows []m.Component
 			for _, c := range model.Cameras {
 				rows = append(rows, h.Tr{}.With(
-					h.Td{Class: "py-2"}.With(
-						h.Span{Style: &h.Style{Color: cameraColor(c.Index)}, Text: "●"},
-						h.Text(" "+c.Name),
-					),
+					h.Td{Class: "py-2"}.With(cameraLabel(c.Index, c.Name)),
 					h.Td{Class: "py-2 text-right", Text: t.Number(c.Board.X, 1) + "; " + t.Number(c.Board.Y, 1)},
 					h.Td{Class: "py-2 text-right", Text: t.Number(c.Board.Radius(), 1)},
 					h.Td{Class: "py-2 text-right", Text: t.Number(c.Radial, 1) + " / " + t.Number(c.Tangential, 1)},
@@ -153,19 +156,17 @@ func EventPage(model EventModel) m.Component {
 		}
 		var frames []m.Component
 		for _, c := range model.AllCameras {
+			frame := eventURL(model.ID) + "/cam/" + strconv.Itoa(c.Index)
 			frames = append(frames, h.Div{}.With(
 				h.Div{Class: "mb-1 flex items-center justify-between gap-2"}.With(
-					h.Span{Class: "font-semibold"}.With(
-						h.Span{Style: &h.Style{Color: cameraColor(c.Index)}, Text: "●"},
-						h.Text(" "+c.Name),
-					),
+					h.Span{Class: "font-semibold"}.With(cameraLabel(c.Index, c.Name)),
 					h.Span{Class: "flex gap-3 text-sm"}.With(
-						h.A{Href: eventFrameURL(model.ID, c.Index, "before"), Class: linkClass, Text: t.Before()},
-						h.A{Href: eventFrameURL(model.ID, c.Index, "after"), Class: linkClass, Text: t.After()},
+						h.A{Href: frame + "/before.jpg", Class: linkClass, Text: t.Before()},
+						h.A{Href: frame + "/after.jpg", Class: linkClass, Text: t.After()},
 					),
 				),
 				h.Img{
-					Src:   "/event/" + strconv.Itoa(model.ID) + "/cam/" + strconv.Itoa(c.Index) + ".jpg",
+					Src:   frame + ".jpg",
 					Class: "w-full rounded-2xl border border-white/10",
 					Alt:   t.ImageOf(c.Name),
 				},
@@ -188,7 +189,8 @@ func EventPage(model EventModel) m.Component {
 // boardSketch draws the board from the front with the positions seen by each camera
 // and the result, zoomed to the area around the dart.
 func boardSketch(model EventModel) m.Component {
-	stroke := sketchStroke(model)
+	size := sketchSize(model)
+	stroke := size / 300
 	var rings []m.Component
 	for _, r := range []float64{dartboard.DoubleOuterRadius, dartboard.DoubleInnerRadius, dartboard.TripleOuterRadius, dartboard.TripleInnerRadius, dartboard.BullRadius, dartboard.BullseyeRadius} {
 		rings = append(rings, svg.Circle{CX: "0", CY: "0", R: num(r), Fill: "none", Stroke: "#888", StrokeWidth: num(stroke)})
@@ -215,7 +217,8 @@ func boardSketch(model EventModel) m.Component {
 		points = append(points, svg.Circle{CX: num(c.Board.X), CY: num(-c.Board.Y), R: num(stroke * 4), Fill: cameraColor(c.Index)})
 	}
 	s := stroke * 6
-	return svg.SVG{ViewBox: sketchViewBox(model), Class: "aspect-square w-full rounded-3xl border border-white/10 bg-pub-900"}.With(
+	viewBox := num(model.Board.X-size/2) + " " + num(-model.Board.Y-size/2) + " " + num(size) + " " + num(size)
+	return svg.SVG{ViewBox: viewBox, Class: "aspect-square w-full rounded-3xl border border-white/10 bg-pub-900"}.With(
 		m.Fragment(rings...),
 		m.Fragment(segments...),
 		m.Fragment(points...),
@@ -245,15 +248,6 @@ func sketchSize(m EventModel) float64 {
 		spread = max(spread, math.Hypot(c.Board.X-m.Board.X, c.Board.Y-m.Board.Y))
 	}
 	return max(60, 4*spread)
-}
-
-func sketchViewBox(m EventModel) string {
-	size := sketchSize(m)
-	return num(m.Board.X-size/2) + " " + num(-m.Board.Y-size/2) + " " + num(size) + " " + num(size)
-}
-
-func sketchStroke(m EventModel) float64 {
-	return sketchSize(m) / 300
 }
 
 var cameraColors = []string{"#ff5a5a", "#4cc3ff", "#ffd23f", "#8bff6b", "#d78bff"}

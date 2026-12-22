@@ -6,6 +6,7 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	"github.com/sj14/darts-o-mat/internal/server/service"
@@ -16,89 +17,51 @@ import (
 
 // gameStats shows the statistics of all players in this game.
 func gameStats(ctx context.Context, v service.GameView) m.Component {
-	if !hasTurns(v) {
+	if v.State == nil || v.State.TurnCount() == 0 {
 		return m.Fragment()
 	}
 	t := T(ctx)
-	var rows m.Component = m.Fragment()
+	headings := []m.Component{h.Th{Class: "py-2 font-semibold", Text: t.Player()}}
+	var rows []m.Component
+	addPlayer := func(id int64, values ...string) {
+		cells := make([]m.Component, 0, len(values)+1)
+		cells = append(cells, h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, id)})
+		for _, value := range values {
+			cells = append(cells, h.Td{Class: "py-2 text-right", Text: value})
+		}
+		rows = append(rows, h.Tr{}.With(cells...))
+	}
 	switch st := v.State.(type) {
 	case x01.State:
-		var headings []m.Component
+		headings = append(headings,
+			h.Th{Class: "py-2 text-right font-semibold", Title: t.AverageHint(), Text: "Ø"},
+			scoreHeading(t.Darts()), scoreHeading(t.Highest()),
+		)
 		for i := range x01.TurnScores {
-			headings = append(headings, h.Th{Class: "py-2 text-right font-semibold", Text: turnLabel(i)})
+			headings = append(headings, scoreHeading(turnLabel(i)))
 		}
-		var x01Rows []m.Component
 		for _, ps := range st.Players {
-			var scores []m.Component
+			values := []string{t.Decimal(ps.Stats.Average), strconv.Itoa(ps.Stats.Darts), strconv.FormatUint(ps.Stats.HighestTurn, 10)}
 			for _, n := range ps.Stats.Turns {
-				scores = append(scores, h.Td{Class: "py-2 text-right", Text: strconv.Itoa(n)})
+				values = append(values, strconv.Itoa(n))
 			}
-			x01Rows = append(x01Rows, h.Tr{}.With(
-				h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
-				h.Td{Class: "py-2 text-right", Text: t.Decimal(ps.Stats.Average)},
-				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(ps.Stats.Darts)},
-				h.Td{Class: "py-2 text-right", Text: strconv.FormatUint(ps.Stats.HighestTurn, 10)},
-				m.Fragment(scores...),
-			))
+			addPlayer(ps.PlayerID, values...)
 		}
-		rows = m.Fragment(
-			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-				h.Tr{}.With(
-					h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-					h.Th{Class: "py-2 text-right font-semibold", Title: t.AverageHint(), Text: "Ø"},
-					h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
-					h.Th{Class: "py-2 text-right font-semibold", Text: t.Highest()},
-					m.Fragment(headings...),
-				),
-			),
-			h.Tbody{Class: "divide-y divide-white/5"}.With(x01Rows...),
-		)
-	case targetGame:
-		var targetRows []m.Component
-		for i := 0; i < st.PlayerCount(); i++ {
-			id, _, stats := st.TargetPlayer(i)
-			targetRows = append(targetRows, hitStatsRow(ctx, v, id, stats.Darts, stats.Hits, stats.HitRate))
+	case segmenttraining.State:
+		headings = append(headings, scoreHeading(t.Darts()), scoreHeading(t.Hits()), scoreHeading(t.HitRate()))
+		for _, ps := range st.Players {
+			addPlayer(ps.PlayerID, strconv.Itoa(ps.Stats.Darts), strconv.Itoa(ps.Stats.Hits), t.Percent(ps.Stats.HitRate))
 		}
-		rows = m.Fragment(
-			hitStatsHeader(t),
-			h.Tbody{Class: "divide-y divide-white/5"}.With(targetRows...),
-		)
 	case cricket.State:
-		var cricketRows []m.Component
+		headings = append(headings, scoreHeading(t.DartsMarks()), scoreHeading(t.MPR()))
 		for _, ps := range st.Players {
-			cricketRows = append(cricketRows, h.Tr{}.With(
-				h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
-				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(ps.Stats.Darts) + " / " + strconv.Itoa(ps.Stats.Marks)},
-				h.Td{Class: "py-2 text-right", Text: t.Decimal(ps.Stats.MPR)},
-			))
+			addPlayer(ps.PlayerID, strconv.Itoa(ps.Stats.Darts)+" / "+strconv.Itoa(ps.Stats.Marks), t.Decimal(ps.Stats.MPR))
 		}
-		rows = m.Fragment(
-			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-				h.Tr{}.With(
-					h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-					h.Th{Class: "py-2 text-right font-semibold", Text: t.DartsMarks()},
-					h.Th{Class: "py-2 text-right font-semibold", Text: t.MPR()},
-				),
-			),
-			h.Tbody{Class: "divide-y divide-white/5"}.With(cricketRows...),
-		)
 	case freethrow.State:
-		var freeRows []m.Component
+		headings = append(headings, scoreHeading(t.Darts()))
 		for _, ps := range st.Players {
-			freeRows = append(freeRows, h.Tr{}.With(
-				h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, ps.PlayerID)},
-				h.Td{Class: "py-2 text-right", Text: strconv.Itoa(ps.Stats.Darts)},
-			))
+			addPlayer(ps.PlayerID, strconv.Itoa(ps.Stats.Darts))
 		}
-		rows = m.Fragment(
-			h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-				h.Tr{}.With(
-					h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-					h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
-				),
-			),
-			h.Tbody{Class: "divide-y divide-white/5"}.With(freeRows...),
-		)
 	}
 	var heatmaps []m.Component
 	for _, id := range v.Game.PlayerIDs() {
@@ -114,28 +77,8 @@ func gameStats(ctx context.Context, v service.GameView) m.Component {
 			Class: "mb-3 font-display text-2xl font-extrabold uppercase tracking-wide text-board-cream",
 			Text:  t.Statistics(),
 		},
-		h.Div{Class: "overflow-x-auto"}.With(h.Table{Class: "w-full text-sm tabular-nums"}.With(rows)),
+		gameTable(headings, rows),
 		m.Fragment(heatmaps...),
-	)
-}
-
-func hitStatsHeader(t Texts) m.Component {
-	return h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(
-		h.Tr{}.With(
-			h.Th{Class: "py-2 font-semibold", Text: t.Player()},
-			h.Th{Class: "py-2 text-right font-semibold", Text: t.Darts()},
-			h.Th{Class: "py-2 text-right font-semibold", Text: t.Hits()},
-			h.Th{Class: "py-2 text-right font-semibold", Text: t.HitRate()},
-		),
-	)
-}
-
-func hitStatsRow(ctx context.Context, v service.GameView, id int64, darts, hits int, rate float64) m.Component {
-	return h.Tr{}.With(
-		h.Td{Class: "py-2 font-semibold", Text: playerName(ctx, v, id)},
-		h.Td{Class: "py-2 text-right", Text: strconv.Itoa(darts)},
-		h.Td{Class: "py-2 text-right", Text: strconv.Itoa(hits)},
-		h.Td{Class: "py-2 text-right", Text: T(ctx).Percent(rate)},
 	)
 }
 
