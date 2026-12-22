@@ -174,9 +174,9 @@ func moreOptions(t Texts, model HomeModel) h.Details {
 			))),
 			h.Div{Class: "grid gap-5 sm:grid-cols-2"}.With(
 				m.If(!s.Mode.NoWinner(), fieldset(t.WhoStarts(),
-					checkboxLabel("bull-off", "bull_off", "on", s.BullOff, m.Fragment(
+					checkboxLabel("bull-off", "bull_off", "on", s.BullOff,
 						h.Text(t.BullOff()+" "), h.Span{Class: "text-white/40", Text: t.BullOffOptionHint()},
-					)),
+					),
 				)),
 				h.Div{Class: "group/turn"}.With(fieldset(t.TurnLimit(),
 					chips(

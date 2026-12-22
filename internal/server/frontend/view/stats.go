@@ -21,13 +21,7 @@ func Stats(user string, summaries []stats.Summary, filter stats.Filter) m.Compon
 		for i, s := range summaries {
 			var reputation m.Component = m.Fragment()
 			if s.Reputation.Total() > 0 {
-				reputation = h.Span{Class: "ml-3 font-sans text-base font-normal normal-case text-white/60", Title: t.RatingsReceived()}.With(
-					h.Text("👍 "),
-					h.Text(strconv.Itoa(s.Reputation.Up)),
-					h.Text(" "),
-					h.Text("· 👎 "),
-					h.Text(strconv.Itoa(s.Reputation.Down)),
-				)
+				reputation = h.Span{Class: "ml-3 font-sans text-base font-normal normal-case text-white/60", Title: t.RatingsReceived(), Text: "👍 " + strconv.Itoa(s.Reputation.Up) + " · 👎 " + strconv.Itoa(s.Reputation.Down)}
 			}
 			// A game without a winner has no finished games and no figures, only its heatmap.
 			var figures []m.Component
@@ -89,7 +83,7 @@ func Stats(user string, summaries []stats.Summary, filter stats.Filter) m.Compon
 				heatmap(t, s.Heat),
 			))
 		}
-		return pageLayout(ctx, t.NavStats(), user, m.Fragment(
+		return pageLayout(ctx, t.NavStats(), user,
 			pageTitle(t.NavStats(), t.StatsHint()),
 			h.Div{ID: "stats", Class: "flex flex-col gap-6"}.With(
 				modeFilter(t, filter),
@@ -97,7 +91,7 @@ func Stats(user string, summaries []stats.Summary, filter stats.Filter) m.Compon
 				opponentsFilter(t, filter),
 				m.Fragment(panels...),
 			),
-		))
+		)
 	})
 }
 

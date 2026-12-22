@@ -33,7 +33,7 @@ type LobbiesModel struct {
 func Lobbies(model LobbiesModel) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
 		t := T(ctx)
-		return pageLayout(ctx, t.OpenGames(), model.Account.Username, m.Fragment(
+		return pageLayout(ctx, t.OpenGames(), model.Account.Username,
 			pageTitle(t.OpenGames(), t.LobbiesHint()),
 			alert(model.Error),
 			panelSection("mb-6").With(quickMatch(t, boardsOfViews(model.Boards))),
@@ -41,7 +41,7 @@ func Lobbies(model LobbiesModel) m.Component {
 				panelSection("mb-6").With(lobbyFilter(model.Filter)),
 				lobbyList(ctx, model),
 			),
-		))
+		)
 	})
 }
 
@@ -204,23 +204,13 @@ func lobbyList(ctx context.Context, model LobbiesModel) m.Component {
 // still offered, and the way to join.
 func lobbyRow(ctx context.Context, l service.OpenLobby, boards []board.Board) m.Component {
 	t := T(ctx)
-	var title m.Component
+	title := modeLabel(t, l.Settings)
+	detail := lobbyPlayers(ctx, l)
 	if l.Tournament {
-		title = m.Fragment(
-			h.Text("🏆 "),
-			h.Text(formatName(t, l.Format)),
-		)
-	} else {
-		title = h.Text(modeLabel(t, l.Settings))
+		detail = title + " ·" + detail
+		title = "🏆 " + formatName(t, l.Format)
 	}
-	var format m.Component = m.Fragment()
-	if l.Tournament {
-		format = m.Fragment(
-			h.Text(modeLabel(t, l.Settings)),
-			h.Text(" "),
-			h.Text("·"),
-		)
-	}
+	detail += " · " + t.PlayersOfSeats(len(l.Joined), l.Seats) + " · " + waiting(t, l)
 	var badges m.Component = m.Fragment()
 	if l.BoardOnly || l.Settings.BullOff || l.Settings.TurnSeconds > 0 || l.Settings.RoundLimit < game.MaxRoundLimit {
 		badges = h.Div{Class: "mt-1 flex flex-wrap gap-1.5"}.With(
@@ -238,17 +228,8 @@ func lobbyRow(ctx context.Context, l service.OpenLobby, boards []board.Board) m.
 	}
 	return h.Li{Class: "flex flex-wrap items-center justify-between gap-3 py-3"}.With(
 		h.Div{}.With(
-			h.Div{Class: "font-display text-2xl font-semibold uppercase"}.With(title),
-			h.Div{Class: "text-sm text-white/50"}.With(
-				format,
-				h.Text(lobbyPlayers(ctx, l)),
-				h.Text(" "),
-				h.Text("· "),
-				h.Text(t.PlayersOfSeats(len(l.Joined), l.Seats)),
-				h.Text(" "),
-				h.Text("· "),
-				h.Text(waiting(t, l)),
-			),
+			h.Div{Class: "font-display text-2xl font-semibold uppercase", Text: title},
+			h.Div{Class: "text-sm text-white/50", Text: detail},
 			badges,
 		),
 		h.Form{Method: h.MethodPost, Action: joinURL(l), Class: "flex items-center gap-2"}.With(

@@ -112,10 +112,10 @@ func boardSelect(t Texts, boards []board.Board, required bool) m.Component {
 	)
 }
 
-func checkboxLabel(id, name, value string, checked bool, label m.Component) h.Label {
+func checkboxLabel(id, name, value string, checked bool, label ...m.Component) h.Label {
 	return h.Label{For: id, Class: "flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-white/5"}.With(
 		h.Input{Type: h.InputCheckbox, ID: id, Name: name, Value: &value, Checked: checked, Class: "size-5 rounded accent-emerald-500"},
-		h.Span{}.With(label),
+		h.Span{}.With(label...),
 	)
 }
 

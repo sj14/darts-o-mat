@@ -95,12 +95,7 @@ func TournamentBody(v service.TournamentView, failed Alert) m.Component {
 						Class: "font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream sm:text-5xl",
 						Text:  formatName(t, v.Tournament.Format),
 					},
-					h.P{Class: "mt-1 text-white/60"}.With(
-						h.Text(modeLabel(t, v.Tournament.Settings)),
-						h.Text(" "),
-						h.Text("· "),
-						h.Text(t.PlayerCount(len(v.Players))),
-					),
+					h.P{Class: "mt-1 text-white/60", Text: modeLabel(t, v.Tournament.Settings) + " · " + t.PlayerCount(len(v.Players))},
 				),
 				tournamentBadge(t, v),
 			),
@@ -148,8 +143,7 @@ func bracket(ctx context.Context, v service.TournamentView) m.Component {
 		rounds = append(rounds, h.Div{Class: "flex w-60 flex-col"}.With(
 			h.Div{Class: labelClass, Text: t.RoundName(v.State.Rounds, r)},
 			h.Div{Class: "flex flex-1 flex-col justify-around gap-3"}.With(matches...),
-		),
-		)
+		))
 	}
 	return panelSection("").With(
 		sectionTitle(t.Bracket()),
@@ -187,8 +181,7 @@ func matchCard(ctx context.Context, v service.TournamentView, match tournament.M
 		}.With(
 			h.Span{Class: h.Classes("truncate", h.ClassIf(id == 0, "text-white/30 italic"))}.With(name),
 			score,
-		),
-		)
+		))
 	}
 	return h.Div{
 		Class: h.Classes(
@@ -250,14 +243,9 @@ func standings(ctx context.Context, v service.TournamentView) m.Component {
 			),
 			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Played)},
 			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.Won)},
-			h.Td{Class: "py-2 text-right tabular-nums"}.With(
-				h.Text(strconv.Itoa(s.For)),
-				h.Text(":"),
-				h.Text(strconv.Itoa(s.Against)),
-			),
+			h.Td{Class: "py-2 text-right tabular-nums", Text: strconv.Itoa(s.For) + ":" + strconv.Itoa(s.Against)},
 			h.Td{Class: "py-2 text-right tabular-nums", Text: signed(s.For - s.Against)},
-		),
-		)
+		))
 	}
 	return panelSection("").With(
 		sectionTitle(t.Table()),
@@ -295,8 +283,7 @@ func roundRobinMatches(ctx context.Context, v service.TournamentView) m.Componen
 		rounds = append(rounds, h.Div{Class: "flex flex-col gap-2"}.With(
 			h.Div{Class: labelClass, Text: t.RoundN(r)},
 			m.Fragment(matches...),
-		),
-		)
+		))
 	}
 	return panelSection("").With(
 		sectionTitle(t.Games()),
@@ -394,18 +381,10 @@ func tournamentList(t Texts, views []service.TournamentView) m.Component {
 			return h.Li{}.With(
 				h.A{Href: tournamentURL(v.Tournament.ID, ""), Class: "block rounded-2xl px-3 py-2.5 transition hover:bg-white/5"}.With(
 					h.Div{Class: "flex items-center justify-between gap-2"}.With(
-						h.Span{Class: "font-display text-xl font-semibold uppercase"}.With(
-							h.Text("🏆 "),
-							h.Text(formatName(t, v.Tournament.Format)),
-						),
+						h.Span{Class: "font-display text-xl font-semibold uppercase", Text: "🏆 " + formatName(t, v.Tournament.Format)},
 						tournamentBadge(t, v),
 					),
-					h.Div{Class: "text-sm text-white/50"}.With(
-						h.Text(modeLabel(t, v.Tournament.Settings)),
-						h.Text(" "),
-						h.Text("· "),
-						h.Text(t.PlayerCount(len(v.Players))),
-					),
+					h.Div{Class: "text-sm text-white/50", Text: modeLabel(t, v.Tournament.Settings) + " · " + t.PlayerCount(len(v.Players))},
 				),
 			)
 		}),

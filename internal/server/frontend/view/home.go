@@ -56,10 +56,10 @@ func Home(model HomeModel) m.Component {
 		if len(model.Games) > 0 {
 			sidebar = sidebar.With(recentGames(ctx, model.Games))
 		}
-		return pageLayout(ctx, t.HomeTitle(), model.Account.Username, m.Fragment(
+		return pageLayout(ctx, t.HomeTitle(), model.Account.Username,
 			m.Fragment(notices...),
 			h.Div{Class: "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}.With(newGame(model), sidebar),
-		))
+		)
 	})
 }
 

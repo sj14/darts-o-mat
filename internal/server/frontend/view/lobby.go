@@ -21,16 +21,14 @@ func lobbyPanel(ctx context.Context, model lobbyModel) m.Component {
 	t := T(ctx)
 	var invitation m.Component = m.Fragment()
 	if model.invited {
-		var inviteLabel m.Component
+		inviteLabel := t.InvitedToGame()
 		if model.tournament {
-			inviteLabel = h.Text(t.InvitedToTournament())
-		} else {
-			inviteLabel = h.Text(t.InvitedToGame())
+			inviteLabel = t.InvitedToTournament()
 		}
 		invitation = h.Div{
 			Class: "mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-board-green/40 bg-board-green/15 px-4 py-3",
 		}.With(
-			h.Span{Class: "font-semibold"}.With(inviteLabel),
+			h.Span{Class: "font-semibold", Text: inviteLabel},
 			answerInvitation(t, model.base, model.boards, model.BoardOnly),
 		)
 	}
@@ -49,11 +47,9 @@ func lobbyPanel(ctx context.Context, model lobbyModel) m.Component {
 	}
 	var start m.Component = m.Fragment()
 	if model.canPlay && !model.Open() {
-		var startLabel m.Component
+		startLabel := t.StartGame()
 		if model.tournament {
-			startLabel = h.Text(t.StartTournament())
-		} else {
-			startLabel = h.Text(t.StartGame())
+			startLabel = t.StartTournament()
 		}
 		var reason m.Component = m.Fragment()
 		if !model.canStart {
@@ -66,9 +62,7 @@ func lobbyPanel(ctx context.Context, model lobbyModel) m.Component {
 			Action: model.url("/start"),
 			Class:  "flex flex-col items-start border-t border-white/10 pt-4",
 		}.With(
-			h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnAccent, btnLarge), Disabled: !model.startable()}.With(
-				startLabel,
-			),
+			h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnAccent, btnLarge), Disabled: !model.startable(), Text: startLabel},
 			reason,
 		)
 	}
@@ -103,10 +97,7 @@ func lobbySeatRow(ctx context.Context, model lobbyModel, s lobbySeat) m.Componen
 	}
 	var boardName m.Component = m.Fragment()
 	if s.board != "" && !(s.mine && model.canPlay && len(model.boards) > 0) {
-		boardName = h.Span{Class: "ml-1 font-sans text-sm font-normal text-white/50"}.With(
-			h.Text("📷 "),
-			h.Text(s.board),
-		)
+		boardName = h.Span{Class: "ml-1 font-sans text-sm font-normal text-white/50", Text: "📷 " + s.board}
 	}
 	var boardForm m.Component = m.Fragment()
 	if s.mine && !s.pending && s.botSpreadUM == 0 && model.canPlay && len(model.boards) > 0 {
@@ -239,11 +230,11 @@ func lobbyAdd(t Texts, model lobbyModel) m.Component {
 
 // lobbyAddForm is a form of lobbyAdd: the label above the field (the children) and the
 // button next to it.
-func lobbyAddForm(label, action, button string, content m.Component) m.Component {
+func lobbyAddForm(label, action, button string, field m.Component) m.Component {
 	return h.Form{Method: h.MethodPost, Action: action, Class: "flex items-end gap-2"}.With(
 		h.Label{Class: "flex min-w-0 flex-1 flex-col"}.With(
 			h.Span{Class: labelClass, Text: label},
-			h.Span{Class: lobbyFieldClass}.With(content),
+			h.Span{Class: lobbyFieldClass}.With(field),
 		),
 		h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnSecondary, "shrink-0"), Text: button},
 	)

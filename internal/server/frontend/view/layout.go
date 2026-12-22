@@ -12,7 +12,7 @@ import (
 )
 
 // pageLayout frames every page. An empty user hides the account navigation.
-func pageLayout(ctx context.Context, title, user string, content m.Component) m.Component {
+func pageLayout(ctx context.Context, title, user string, children ...m.Component) m.Component {
 	t := T(ctx)
 	lang := i18n.From(ctx)
 	if title != "" {
@@ -66,7 +66,7 @@ func pageLayout(ctx context.Context, title, user string, content m.Component) m.
 				ID: "offline", Hidden: true, Role: "alert", Text: t.Offline(),
 				Class: "sticky top-0 z-50 border-b border-amber-400/40 bg-amber-950 px-4 py-2 text-center text-sm font-semibold text-amber-200",
 			},
-			h.Main{Class: "mx-auto max-w-6xl px-4 py-6 pb-16"}.With(content),
+			h.Main{Class: "mx-auto max-w-6xl px-4 py-6 pb-16"}.With(children...),
 			footer,
 		),
 	))

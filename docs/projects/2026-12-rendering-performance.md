@@ -31,7 +31,7 @@ The overlay passed frontend tests and cut time by 13% and bytes by 23% at
 
 ## 1. Simplify the views first
 
-- [x] Reproduce the overlay in [game.go](../../internal/server/frontend/view/game.go).
+- [x] Reproduce the overlay in [game_history.go](../../internal/server/frontend/view/game_history.go).
   Pass `Texts` to `dartLink` and the existing context to history rows rather
   than capturing a `GameView` in a `WithContext` callback per dart or row.
   Build the short list of darts directly and skip unused leg separators before
@@ -63,30 +63,21 @@ The overlay passed frontend tests and cut time by 13% and bytes by 23% at
   9.4 KB per render. The 100-round timings changed by less than 1%.
   `BenchmarkFriends/100` went from 4,171 to 3,971 allocations per render.
 
-- [ ] Replace former slot wrappers where useful: let `historyPanel` accept
-  children directly instead of requiring `historyPanel(m.Fragment(...))`.
-  Use `Text` for plain strings such as `c.Scale + " px/mm"` in the
-  [camera UI](../../internal/cam/camui/views.go). Preserve inline spacing.
-- [ ] Separate game history, input, board and player views by responsibility.
-  Group camera views by workflow. Keep file moves separate from timing changes.
-
-### Would a lazy `IfFn` help?
-
-Go evaluates `build()` before `m.If(show, build())`. A callback could skip
-that work when hidden. An ordinary `if` does the same without capturing a
-closure. `gameStats` already defers its expensive work with `m.WithContext`;
-`targetHistory` builds rows immediately, but the hidden case has zero turns.
-Neither explains the cost of 200 visible turns.
-
-- [ ] Prefer `if` for now. Collect cases where an inline builder would make
-  real views clearer. In htmlements compare `if`, `m.If` and a prototype
-  `IfFn` for both outcomes, including eager lists and deferred components.
-  Require identical output, zero builder calls when hidden, one at construction
-  when shown and no material overhead versus `if` before adopting a new API.
+- [x] Both layouts, `checkboxLabel` and `freeSlot` take children directly.
+  `historyPanel` takes rows and column headings. Use `Text` for plain labels
+  and keep fragments where several siblings form a single conditional group.
+- [x] Split [game.go](../../internal/server/frontend/view/game.go) into the
+  page and `game_{board,history,input,players,stats}.go`. In
+  [camui](../../internal/cam/camui), `views.go` holds the shared layout and
+  navigation. `overview.go`, `calibration.go`, `settings.go`, `events.go`
+  and `trace.go` contain the pages and their models. Before moving the code,
+  all 48 server outputs matched byte for byte and 24 camera responses matched
+  after normalizing times and temporary paths.
 
 ## 2. Measure again
 
-- [ ] Repeat the baseline and both disciplines of `BenchmarkTargetGames`.
+- [ ] Repeat the baseline, both disciplines of `BenchmarkTargetGames` and
+  `BenchmarkFriends` with the pinned library.
   Profile the 100-round render with `-benchtime=3s -cpuprofile` and
   `-memprofile`, inspect CPU and `alloc_space` with `go tool pprof`.
   Record medians, bytes and allocations for short and long games.
@@ -100,6 +91,18 @@ Neither explains the cost of 200 visible turns.
   extension buffers and duplicate checks independently. Preserve validation
   and escaping. Compare library revisions against the same application commit.
 
+### Would a lazy `IfFn` help?
+
+Go evaluates `build()` before `m.If(show, build())`. A callback can skip
+that work when hidden, as can an ordinary `if`. `dartTiles` and `inputToggle`
+already defer their main work with `m.WithContext`. `gameStats` returns
+early without turns. None explains the cost of 200 visible visits.
+
+- [ ] Prefer `if` for now. Compare `if`, `m.If` and a prototype `IfFn` for
+  both outcomes, including eager lists and deferred components. Require
+  clearer real call sites, identical output, zero builder calls when hidden,
+  one at construction when shown and no material overhead versus `if`.
+
 ## 4. Address game-log lookup separately
 
 - [ ] [mayEditDart](../../internal/server/frontend/view/helpers.go) searches
@@ -107,3 +110,6 @@ Neither explains the cost of 200 visible turns.
   one lookup per render. Keep `GameView.MayEdit` authoritative and cover
   takeouts, missing IDs, bots, other players and completed games. Compare
   short and long histories before retaining an index.
+- [ ] Repeat the final comparison against templ (`e530ff6`) with the same
+  inputs, CPU count and toolchain. Record time, bytes and allocations for
+  both disciplines and both history lengths.
