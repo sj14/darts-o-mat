@@ -21,9 +21,10 @@ import (
 var validID = regexp.MustCompile(`^[a-z0-9-]+$`)
 
 type Voice struct {
-	ID       string `json:"-"`
-	Name     string `json:"name"`
-	Language string `json:"language"`
+	ID       string   `json:"-"`
+	Keys     []string `json:"-"`
+	Name     string   `json:"name"`
+	Language string   `json:"language"`
 }
 
 type Library struct {
@@ -121,17 +122,20 @@ func (lib *Library) add(id string, files fs.FS) error {
 	if ext == "" {
 		return errors.New("expected .mp3, .ogg or .opus clips")
 	}
-	keys := []string{"bust", "leg", "set", "match"}
-	for score := 0; score <= 180; score++ {
+	// Prefer a high score for the preview, falling back to any standalone call.
+	var keys []string
+	for score := 180; score >= 0; score-- {
 		keys = append(keys, fmt.Sprint(score))
 	}
-	// Publish only complete packs. Keep a snapshot so a replacement on disk
-	// cannot change what is served halfway through a game.
+	keys = append(keys, "bust", "leg", "set", "match", "checkout")
 	clips := make(map[string]clip)
 	var format string
 	for _, key := range keys {
 		name := key + ext
 		info, err := fs.Stat(files, name)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -150,7 +154,11 @@ func (lib *Library) add(id string, files fs.FS) error {
 			return fmt.Errorf("%s: got %s, expected %s", name, kind, format)
 		}
 		format = kind
+		voice.Keys = append(voice.Keys, key)
 		clips[id+"/"+key] = clip{data, kind}
+	}
+	if len(voice.Keys) == 0 || voice.Keys[0] == "checkout" {
+		return errors.New("expected at least one score, bust or win clip")
 	}
 	lib.Voices = append(lib.Voices, voice)
 	maps.Copy(lib.clips, clips)

@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
@@ -51,7 +52,7 @@ func callerControls(t Texts, packs []voices.Voice) m.Component {
 			h.Select{ID: "caller-voice", Class: inputClass, Aria: &h.Aria{Label: t.Caller()}}.With(
 				h.Option{Value: new(""), Text: t.CallerOff()},
 				m.For(packs, func(pack voices.Voice) h.Option {
-					return h.Option{Value: new(pack.ID), Text: pack.Name + " (" + pack.Language + ")"}
+					return h.Option{Value: new(pack.ID), Text: pack.Name + " (" + pack.Language + ")", Data: h.Data{"clips": strings.Join(pack.Keys, " ")}}
 				}),
 			),
 			h.Button{ID: "caller-preview", Type: h.ButtonButton, Class: btnSecondary, Text: t.CallerPreview()},
@@ -61,8 +62,16 @@ func callerControls(t Texts, packs []voices.Voice) m.Component {
 	)
 }
 
-func boardSounds(v service.GameView) h.Data {
+func boardSounds(v service.GameView, p progress) h.Data {
 	data := h.Data{"sound": soundKind(v), "sound-id": soundID(v)}
+	// The same route shown in the tiles determines whether a finish is possible.
+	if p.DartsInTurn == 0 && len(p.checkout) > 0 {
+		var remaining uint64
+		for _, dart := range p.checkout {
+			remaining += dart.Score()
+		}
+		data["checkout"] = strconv.FormatUint(remaining, 10)
+	}
 	visit, ok := latestX01Visit(v)
 	if !ok || v.Game.Aborted() {
 		return data
@@ -274,7 +283,7 @@ func lobby(v service.GameView, errMsg string) m.Component {
 		}
 		return h.Div{
 			ID:   "board",
-			Data: boardSounds(v),
+			Data: boardSounds(v, progress{}),
 			Ext: m.Attrs(
 				htmx.Attrs{Swap: htmx.OuterHTML},
 				htmx.SSE{Swap: "board"},
@@ -356,6 +365,7 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool,
 	return m.WithContext(func(ctx context.Context) m.Component {
 		t := T(ctx)
 		p := progressOf(v)
+		p.checkout = checkoutSuggestion(v, p)
 		keypad := keypadShown(ctx, v, p, editing, adding)
 		// hx-sync drops a request from anything inside (keypad, board, undo, …) while another
 		// one is running, so a double tap or a tap on a dart and on undo together don't both count.
@@ -424,7 +434,7 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool,
 		}
 		return h.Div{
 			ID:   "board",
-			Data: boardSounds(v),
+			Data: boardSounds(v, p),
 			Ext: m.Attrs(
 				htmx.Attrs{Swap: htmx.OuterHTML, Sync: "this:drop"},
 				htmx.SSE{Swap: "board"},

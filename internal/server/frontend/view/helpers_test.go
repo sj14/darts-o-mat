@@ -361,9 +361,40 @@ func TestCaller(t *testing.T) {
 		{turn.Log{Entries: []throw.Dart{double}}, 40, "match", "1"},
 	} {
 		v := visitView(t, x01.Settings{StartScore: tc.start, OutMode: x01.OutModeDouble}, []int64{1, 2}, tc.log)
-		got := boardSounds(v)
+		got := boardSounds(v, progressOf(v))
 		if got["call"] != tc.key || got["call-id"] != tc.id {
 			t.Errorf("want %q at %q, got %v", tc.key, tc.id, got)
+		}
+	}
+}
+
+func TestCheckoutCall(t *testing.T) {
+	t.Parallel()
+	misses := []throw.Dart{
+		{ID: 1, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 2, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 3, PlayerID: 1, Segment: dartboard.Miss},
+	}
+	for _, tc := range []struct {
+		start   uint64
+		camera  bool
+		entries []throw.Dart
+		want    string
+	}{
+		{40, false, misses[:1], ""},
+		{40, false, misses, "40"},
+		{40, true, misses, ""},
+		{40, true, append(misses, throw.Dart{ID: 4, Takeout: true}), "40"},
+		{169, false, misses, ""},
+		{170, false, misses, "170"},
+	} {
+		rules := x01.Settings{StartScore: tc.start, OutMode: x01.OutModeDouble}
+		v := visitView(t, rules, []int64{1, 2}, turn.Log{Entries: tc.entries, WaitForTakeout: tc.camera})
+		v.Game.Rules = &rules
+		p := progressOf(v)
+		p.checkout = checkoutSuggestion(v, p)
+		if got := boardSounds(v, p)["checkout"]; got != tc.want {
+			t.Errorf("start %d, camera %t, %d entries: checkout %q, want %q", tc.start, tc.camera, len(tc.entries), got, tc.want)
 		}
 	}
 }

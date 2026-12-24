@@ -23,6 +23,7 @@
   let speech = null;
   let request = null;
   let source = null;
+  let playback = Promise.resolve();
   const voice = document.getElementById("caller-voice");
   const preview = document.getElementById("caller-preview");
   const voiceLevel = document.getElementById("caller-level");
@@ -83,27 +84,45 @@
     request = null;
     source?.stop();
     source = null;
+    playback = Promise.resolve();
   }
 
-  async function announce(key) {
-    stopCall();
+  function availableClips() {
+    return voice.selectedOptions[0]?.dataset.clips?.split(" ") ?? [];
+  }
+
+  function announce(keys, append = false) {
+    if (!append) stopCall();
     if (!voice?.value || !enabled() || !voiceLevel.valueAsNumber) return;
+    const clips = availableClips();
+    if (!keys.every(key => clips.includes(key))) return;
     const a = audio();
     if (!a) return;
-    const controller = new AbortController();
-    request = controller;
+    request ??= new AbortController();
+    playback = playClips(a, keys, request.signal, playback);
+  }
+
+  async function playClips(a, keys, signal, previous) {
     try {
-      const response = await fetch(`/voices/${voice.value}/${key}`, { signal: controller.signal });
-      if (!response.ok) return;
-      const buffer = await a.decodeAudioData(await response.arrayBuffer());
-      // Decoding can finish after a newer visit or an undo.
-      if (controller.signal.aborted || a.state !== "running" || !enabled()) return;
-      source = a.createBufferSource();
-      source.buffer = buffer;
-      source.connect(speech);
-      source.start();
+      // Decode both halves of a checkout before speaking the prefix.
+      const buffers = await Promise.all(keys.map(async key => {
+        const response = await fetch(`/voices/${voice.value}/${key}`, { signal });
+        if (!response.ok) throw new Error(`Clip ${key}: ${response.status}`);
+        return a.decodeAudioData(await response.arrayBuffer());
+      }));
+      await previous;
+      for (const buffer of buffers) {
+        if (signal.aborted || a.state !== "running" || !enabled()) return;
+        source = a.createBufferSource();
+        source.buffer = buffer;
+        source.connect(speech);
+        await new Promise(resolve => {
+          source.onended = resolve;
+          source.start();
+        });
+      }
     } catch (error) {
-      if (!controller.signal.aborted) console.warn("X01 caller:", error);
+      if (!signal.aborted) console.warn("X01 caller:", error);
     }
   }
 
@@ -123,7 +142,7 @@
       });
     }
     if (!voice.value) voice.value = "";
-    preview.addEventListener("click", () => announce("180"));
+    preview.addEventListener("click", () => announce([availableClips()[0]]));
   }
 
   function blocked() {
@@ -246,7 +265,11 @@
     if (lastID !== null && enabled()) {
       const play = id > lastID ? sounds[board.dataset.sound] : id < lastID ? sounds.undo : null;
       if (play) play();
-      if (id > lastID && Number(board.dataset.callId) > lastID) announce(board.dataset.call);
+      if (id > lastID) {
+        if (Number(board.dataset.callId) > lastID) announce([board.dataset.call]);
+        // Manual entry starts the next visit immediately; cameras wait for takeout.
+        if (board.dataset.checkout) announce(["checkout", board.dataset.checkout], true);
+      }
     }
     lastID = id;
   }

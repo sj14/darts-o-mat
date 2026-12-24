@@ -57,12 +57,13 @@ voices/
     leg.mp3
     set.mp3
     match.mp3
+    checkout.mp3
 ```
 
 The folder name is the stable voice ID. Accept
 only simple IDs made of lowercase ASCII letters, digits and hyphens. Scan
-once at startup. Skip invalid or incomplete packs with a log message naming
-the problem. This keeps one voice throughout a match and avoids a file
+once at startup. Accept partial packs with at least one score or event.
+Skip missing calls. Log invalid packs. This avoids a file
 watcher. A restart picks up additions and changes.
 
 Serve only known clips of registered packs. Keep file access confined to
@@ -99,20 +100,19 @@ or undecodable clip must never delay play or disable effects.
 - Check startup with no directory, a valid pack alongside a broken one,
   mixed formats and a symlink outside the pack. Verify that only registered
   clips can be downloaded.
-- Check every call key has audio in each pack. Cover early busts,
+- Check missing calls stay silent. Cover early busts,
   zero, 180 and win precedence in the view tests.
 - Try manual, camera and bot visits in desktop and mobile browsers. Check
   duplicate updates, rapid undo, blocked autoplay and speech with effects
   muted. Verify that disabling the caller stops all clip requests.
 - Document the controls and pack installation in the server README: locate
-  the directory, copy a complete pack, restart, select it and play a preview.
+  the directory, copy a pack, restart, select it and play a preview.
   Include path and read-only mount examples for packaged and container
   installations. Document playback in the server’s sound documentation.
 
-## Follow-up
+## Checkout reminders
 
-Try “You require …” at the start of a finishable visit using the existing
-checkout rules. Listen to the prefix with the score clips first: an excited
-“140!” may sound wrong for a remaining score. Price a neutral set separately
-before adding it. Player names would require dynamic speech
-and fall outside the fixed recording set.
+At the start of a finishable visit, play the optional `checkout` prefix
+(“You require”) followed by the existing score clip. Skip the reminder if
+either part is missing. Listen to the prefix with the score clips first:
+an excited “140!” may sound wrong for a remaining score.

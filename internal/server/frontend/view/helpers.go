@@ -34,7 +34,8 @@ import (
 // progress is the part of the game state that is the same for all modes.
 type progress struct {
 	turn.State
-	Aborted bool
+	Aborted  bool
+	checkout []throw.Dart
 }
 
 func progressOf(v service.GameView) progress {

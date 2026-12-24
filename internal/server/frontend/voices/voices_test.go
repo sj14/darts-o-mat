@@ -22,26 +22,26 @@ func TestLocalPacks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, id := range []string{"test-club", "broken", "escape"} {
+	for _, id := range []string{"test-club", "broken", "escape", "partial"} {
 		if err := os.Mkdir(filepath.Join(dir, id), 0700); err != nil {
 			t.Fatal(err)
 		}
 		write(id+"/voice.json", `{"name":"Club","language":"en"}`)
-		for _, key := range []string{"leg", "set", "match", "bust"} {
-			write(id+"/"+key+".mp3", "ID3"+key)
-		}
-		for score := 0; score < 180; score++ {
-			write(fmt.Sprintf("%s/%d.mp3", id, score), "ID3"+fmt.Sprint(score))
-		}
+		write(id+"/checkout.mp3", "ID3prefix")
 	}
+	write("partial/40.mp3", "ID3forty")
+	write("escape/leg.mp3", "ID3leg")
 	write("test-club/180.mp3", "ID3maximum")
 	write("test-club/other.mp3", "private")
 	if err := os.Symlink("../test-club/180.mp3", filepath.Join(dir, "escape/180.mp3")); err != nil {
 		t.Fatal(err)
 	}
 	lib := Load(dir)
-	if len(lib.Voices) != 1 || lib.Voices[0].ID != "test-club" {
+	if len(lib.Voices) != 2 || lib.Voices[0].ID != "partial" || lib.Voices[1].ID != "test-club" {
 		t.Fatalf("loaded %v", lib.Voices)
+	}
+	if got := fmt.Sprint(lib.Voices[0].Keys); got != "[40 checkout]" {
+		t.Errorf("preview and available clips: %s", got)
 	}
 	get := func(path, tag string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/voices/"+path, nil)
@@ -50,10 +50,13 @@ func TestLocalPacks(t *testing.T) {
 		http.StripPrefix("/voices/", lib).ServeHTTP(w, req)
 		return w
 	}
-	for _, path := range []string{"escape/180", "broken/leg", "test-club/voice.json", "test-club/other"} {
+	for _, path := range []string{"escape/180", "broken/checkout", "partial/180", "test-club/voice.json", "test-club/other"} {
 		if w := get(path, ""); w.Code != http.StatusNotFound {
 			t.Errorf("%s returned %d", path, w.Code)
 		}
+	}
+	if get("partial/40", "").Body.String() != "ID3forty" || get("partial/checkout", "").Body.String() != "ID3prefix" {
+		t.Fatal("partial pack missing checkout clips")
 	}
 	const path = "test-club/180"
 	w := get(path, "")

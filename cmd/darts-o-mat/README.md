@@ -152,7 +152,7 @@ Under "Boards" you can create your dartboards (e.g. basement, club) and select t
 
 ## X01 caller
 
-The caller announces finished visits, busts and wins. It is off by default.
+The caller announces finished visits, busts, wins and possible checkouts. It is off by default.
 The controls appear only when you install a local voice pack.
 
 1. Find the **Local voices** directory in the server startup log. It defaults
@@ -167,9 +167,14 @@ The controls appear only when you install a local voice pack.
 3. Each folder needs a `voice.json` file such as `{"name":"Club caller","language":"en"}`.
    Choose one format and file extension for the whole pack: **MP3** (`.mp3`),
    **Ogg Vorbis** (`.ogg`) or **Ogg Opus** (`.opus` or `.ogg`). Your browser
-   must support the format. Include all 185 clips: for example, `0.opus`
-   through `180.opus` without leading zeros, plus `bust.opus`, `leg.opus`,
-   `set.opus` and `match.opus`. The server detects the format automatically.
+   must support the format. The server detects it automatically.
+   Include at least one score (`0.opus` through `180.opus`, without leading
+   zeros) or event (`bust.opus`, `leg.opus`, `set.opus`, `match.opus`).
+   Missing calls are skipped.
+   For checkout reminders, add `checkout.opus` saying “You require”.
+   When the next player can finish, the caller plays that clip followed by
+   the remaining score, for example `40.opus`. If either clip is missing,
+   the whole reminder is skipped.
 4. Restart the server and reload the game page. Check the startup log if a
    pack is missing. On multiple servers, install the same packs on each.
 5. In an X01 game, turn sound on, open **X01 caller**, choose a voice and
