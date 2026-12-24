@@ -546,24 +546,49 @@ func isLatest(v service.GameView, d throw.Dart) bool {
 	return len(v.Darts) > 0 && v.Darts[len(v.Darts)-1].ID == d.ID && d.IsDart()
 }
 
-// latestX01Visit includes a trailing takeout: a camera can submit missing
+// isLatestVisit includes a trailing takeout: a camera can submit missing
 // darts and the takeout in one update.
-func latestX01Visit(v service.GameView) (x01.Turn, bool) {
-	st, ok := v.State.(x01.State)
-	if !ok || len(st.Turns) == 0 || len(v.Darts) == 0 {
-		return x01.Turn{}, false
+func isLatestVisit(v service.GameView, t turn.Visit) bool {
+	if !t.Complete || len(t.Darts) == 0 || len(v.Darts) == 0 {
+		return false
 	}
 	last := len(v.Darts) - 1
 	if v.Darts[last].Takeout {
 		last--
 	}
-	t := st.Turns[len(st.Turns)-1]
-	return t, last >= 0 && t.Complete && len(t.Darts) > 0 && t.Darts[len(t.Darts)-1].ID == v.Darts[last].ID
+	return last >= 0 && t.Darts[len(t.Darts)-1].ID == v.Darts[last].ID
+}
+
+func latestVisitCall(v service.GameView) (turn.Visit, string) {
+	switch st := v.State.(type) {
+	case x01.State:
+		if len(st.Turns) > 0 {
+			t := st.Turns[len(st.Turns)-1]
+			if t.Bust {
+				return t.Visit, "bust"
+			}
+			return t.Visit, strconv.FormatUint(t.Points, 10)
+		}
+	case cricket.State:
+		if len(st.Turns) > 0 {
+			t := st.Turns[len(st.Turns)-1]
+			marks := sum(t.Marks)
+			if marks == 1 {
+				return t.Visit, "1 mark"
+			}
+			return t.Visit, strconv.Itoa(marks) + " marks"
+		}
+	}
+	return turn.Visit{}, ""
 }
 
 func latestTurnEvent(v service.GameView) string {
-	t, ok := latestX01Visit(v)
-	if !ok || !v.Darts[len(v.Darts)-1].IsDart() {
+	st, ok := v.State.(x01.State)
+	if !ok || len(st.Turns) == 0 {
+		return ""
+	}
+	t := st.Turns[len(st.Turns)-1]
+	if !isLatestVisit(v, t.Visit) || !v.Darts[len(v.Darts)-1].IsDart() {
 		return ""
 	}
 	switch {

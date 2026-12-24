@@ -35,7 +35,7 @@ func (textsDE) NavFriends() string    { return "Freunde" }
 func (textsDE) Logout() string        { return "Abmelden" }
 func (textsDE) Language() string      { return "Sprache" }
 func (textsDE) SoundOn() string       { return "🔊 Ton an" }
-func (textsDE) Caller() string        { return "X01-Ansager" }
+func (textsDE) Caller() string        { return "Ansager" }
 func (textsDE) CallerOff() string     { return "Ansager aus" }
 func (textsDE) CallerPreview() string { return "Stimme anhören" }
 func (textsDE) CallerVolume() string  { return "Lautstärke der Stimme" }

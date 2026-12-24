@@ -34,7 +34,7 @@ func (textsEN) ColorName(color string) string {
 func (textsEN) Logout() string        { return "Log out" }
 func (textsEN) Language() string      { return "Language" }
 func (textsEN) SoundOn() string       { return "🔊 Sound on" }
-func (textsEN) Caller() string        { return "X01 caller" }
+func (textsEN) Caller() string        { return "Caller" }
 func (textsEN) CallerOff() string     { return "Caller off" }
 func (textsEN) CallerPreview() string { return "Preview voice" }
 func (textsEN) CallerVolume() string  { return "Voice volume" }

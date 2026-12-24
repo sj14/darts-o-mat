@@ -1,4 +1,4 @@
-// Package voices loads X01 caller packs once at server startup.
+// Package voices loads caller packs once at server startup.
 package voices
 
 import (
@@ -127,7 +127,7 @@ func (lib *Library) add(id string, files fs.FS) error {
 	for score := 180; score >= 0; score-- {
 		keys = append(keys, fmt.Sprint(score))
 	}
-	keys = append(keys, "bust", "leg", "set", "match", "checkout")
+	keys = append(keys, "bust", "leg", "set", "match", "checkout", "mark", "marks")
 	clips := make(map[string]clip)
 	var format string
 	for _, key := range keys {
@@ -157,7 +157,11 @@ func (lib *Library) add(id string, files fs.FS) error {
 		voice.Keys = append(voice.Keys, key)
 		clips[id+"/"+key] = clip{data, kind}
 	}
-	if len(voice.Keys) == 0 || voice.Keys[0] == "checkout" {
+	if len(voice.Keys) == 0 {
+		return errors.New("no caller clips found")
+	}
+	switch voice.Keys[0] {
+	case "checkout", "mark", "marks":
 		return errors.New("expected at least one score, bust or win clip")
 	}
 	lib.Voices = append(lib.Voices, voice)

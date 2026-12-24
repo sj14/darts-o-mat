@@ -20,7 +20,7 @@ import (
 func Game(user string, v service.GameView, errMsg string, packs []voices.Voice) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
 		var caller m.Component = m.Fragment()
-		if v.Game.Mode == game.ModeX01 && len(packs) > 0 {
+		if len(packs) > 0 && (v.Game.Mode == game.ModeX01 || v.Game.Mode == game.ModeCricket) {
 			caller = callerControls(T(ctx), packs)
 		}
 		// The server pushes the board whenever the game changes (darts from the cameras or
@@ -72,8 +72,8 @@ func boardSounds(v service.GameView, p progress) h.Data {
 		}
 		data["checkout"] = strconv.FormatUint(remaining, 10)
 	}
-	visit, ok := latestX01Visit(v)
-	if !ok || v.Game.Aborted() {
+	visit, call := latestVisitCall(v)
+	if !isLatestVisit(v, visit) || v.Game.Aborted() {
 		return data
 	}
 	st := v.Common()
@@ -86,10 +86,8 @@ func boardSounds(v service.GameView, p progress) h.Data {
 		data["call"] = "set"
 	case st.LegWinner != nil:
 		data["call"] = "leg"
-	case visit.Bust:
-		data["call"] = "bust"
 	default:
-		data["call"] = strconv.FormatUint(visit.Points, 10)
+		data["call"] = call
 	}
 	return data
 }

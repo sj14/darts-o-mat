@@ -399,6 +399,44 @@ func TestCheckoutCall(t *testing.T) {
 	}
 }
 
+func TestCricketCaller(t *testing.T) {
+	t.Parallel()
+	for _, variant := range []cricket.Variant{cricket.VariantStandard, cricket.VariantCutThroat} {
+		var darts []throw.Dart
+		throwAt := func(segment dartboard.Segment, number uint8) {
+			darts = append(darts, throw.Dart{ID: int64(len(darts) + 1), PlayerID: 1, Segment: segment, Number: number})
+		}
+		check := func(want string) {
+			t.Helper()
+			st, err := cricket.Play(cricket.Settings{Variant: variant}, []int64{1, 2}, darts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v := service.GameView{State: st, Darts: darts}
+			v.Game.Mode = game.ModeCricket
+			got := boardSounds(v, progressOf(v))
+			if got["call"] != want || got["checkout"] != "" {
+				t.Errorf("%v after %d darts: got %v, want %q", variant, len(darts), got, want)
+			}
+		}
+		throwAt(dartboard.Single, 20)
+		check("")
+		throwAt(dartboard.Single, 1)
+		throwAt(dartboard.Miss, 0)
+		check("1 mark")
+		darts = nil
+		for range 3 {
+			throwAt(dartboard.Miss, 0)
+		}
+		check("0 marks")
+		darts = nil
+		for range 3 {
+			throwAt(dartboard.Triple, 20)
+		}
+		check("9 marks")
+	}
+}
+
 func TestCricketMark(t *testing.T) {
 	t.Parallel()
 	for marks, want := range []struct{ lines, circles int }{{0, 0}, {1, 0}, {2, 0}, {2, 1}, {2, 1}} {

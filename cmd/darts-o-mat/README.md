@@ -150,9 +150,10 @@ Under **Statistics → Target training**, you'll find how often you hit what you
 
 Under "Boards" you can create your dartboards (e.g. basement, club) and select them when starting a game; the board you used last is preselected. To have darts detected automatically, see [playing with cameras](../../README.md#playing-with-cameras).
 
-## X01 caller
+## Caller
 
-The caller announces finished visits, busts, wins and possible checkouts. It is off by default.
+The caller announces points, busts and possible checkouts in X01, marks in
+Cricket, and wins in both games. It is off by default.
 The controls appear only when you install a local voice pack.
 
 1. Find the **Local voices** directory in the server startup log. It defaults
@@ -175,9 +176,12 @@ The controls appear only when you install a local voice pack.
    When the next player can finish, the caller plays that clip followed by
    the remaining score, for example `40.opus`. If either clip is missing,
    the whole reminder is skipped.
+   For Cricket, add `mark.opus` and `marks.opus`. The caller combines a
+   number from 0 to 9 with the matching word, for example `1.opus` followed
+   by `mark.opus`. Standard and Cut-Throat both count marks, not points.
 4. Restart the server and reload the game page. Check the startup log if a
    pack is missing. On multiple servers, install the same packs on each.
-5. In an X01 game, turn sound on, open **X01 caller**, choose a voice and
+5. In an X01 or Cricket game, turn sound on, open **Caller**, choose a voice and
    press **Preview voice**. Set **Effects volume** to zero for speech alone.
    The browser remembers the voice and volumes on this device. The sound
    button at the top mutes both.

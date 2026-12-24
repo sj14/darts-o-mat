@@ -30,6 +30,8 @@ func TestLocalPacks(t *testing.T) {
 		write(id+"/checkout.mp3", "ID3prefix")
 	}
 	write("partial/40.mp3", "ID3forty")
+	write("partial/mark.mp3", "ID3mark")
+	write("partial/marks.mp3", "ID3marks")
 	write("escape/leg.mp3", "ID3leg")
 	write("test-club/180.mp3", "ID3maximum")
 	write("test-club/other.mp3", "private")
@@ -40,7 +42,7 @@ func TestLocalPacks(t *testing.T) {
 	if len(lib.Voices) != 2 || lib.Voices[0].ID != "partial" || lib.Voices[1].ID != "test-club" {
 		t.Fatalf("loaded %v", lib.Voices)
 	}
-	if got := fmt.Sprint(lib.Voices[0].Keys); got != "[40 checkout]" {
+	if got := fmt.Sprint(lib.Voices[0].Keys); got != "[40 checkout mark marks]" {
 		t.Errorf("preview and available clips: %s", got)
 	}
 	get := func(path, tag string) *httptest.ResponseRecorder {

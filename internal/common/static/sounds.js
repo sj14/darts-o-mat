@@ -1,4 +1,4 @@
-// Game page audio: synthesized effects and optional recorded X01 calls.
+// Game page audio: synthesized effects and optional recorded calls.
 //
 // The server marks the board with the kind of the last log entry (data-sound) and its
 // id (data-sound-id). A sound plays when the board is swapped in with a newer entry,
@@ -104,7 +104,7 @@
 
   async function playClips(a, keys, signal, previous) {
     try {
-      // Decode both halves of a checkout before speaking the prefix.
+      // Decode the entire phrase before speaking its first word.
       const buffers = await Promise.all(keys.map(async key => {
         const response = await fetch(`/voices/${voice.value}/${key}`, { signal });
         if (!response.ok) throw new Error(`Clip ${key}: ${response.status}`);
@@ -122,7 +122,7 @@
         });
       }
     } catch (error) {
-      if (!signal.aborted) console.warn("X01 caller:", error);
+      if (!signal.aborted) console.warn("Caller:", error);
     }
   }
 
@@ -266,7 +266,7 @@
       const play = id > lastID ? sounds[board.dataset.sound] : id < lastID ? sounds.undo : null;
       if (play) play();
       if (id > lastID) {
-        if (Number(board.dataset.callId) > lastID) announce([board.dataset.call]);
+        if (Number(board.dataset.callId) > lastID) announce(board.dataset.call.split(" "));
         // Manual entry starts the next visit immediately; cameras wait for takeout.
         if (board.dataset.checkout) announce(["checkout", board.dataset.checkout], true);
       }

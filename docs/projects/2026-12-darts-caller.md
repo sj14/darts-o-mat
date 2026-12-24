@@ -1,4 +1,4 @@
-# A spoken darts caller for X01
+# A spoken darts caller for X01 and Cricket
 
 **Goal** — Announce each finished visit in a tournament voice, from a
 matter-of-fact “Forty-five” to a drawn-out “One hundred and eighty!”
@@ -58,6 +58,8 @@ voices/
     set.mp3
     match.mp3
     checkout.mp3
+    mark.mp3
+    marks.mp3
 ```
 
 The folder name is the stable voice ID. Accept
@@ -76,7 +78,8 @@ For multiple replicas mount identical packs at the same path on each.
 Use the same completed visit and win information as the score overlay and
 banners. Render a language-independent clip key on `#board`. Choose only
 one call, in order: match, set, leg, bust, visit score. A checkout for 40
-that wins the match announces the match alone. Keep bull-offs, unfinished
+that wins the match announces the match alone. For Cricket use the number
+of marks followed by `mark` or `marks`. Keep bull-offs, unfinished
 visits and other game modes silent.
 
 In `sounds.js`, reuse the [sound event handling](../../internal/server/AGENTS.md#sounds)
