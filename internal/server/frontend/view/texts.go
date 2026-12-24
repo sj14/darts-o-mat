@@ -590,8 +590,11 @@ func T(ctx context.Context) Texts {
 }
 
 func textsOf(l i18n.Lang) Texts {
-	if l == i18n.German {
+	switch l {
+	case i18n.German:
 		return textsDE{}
+	case i18n.French:
+		return textsFR{}
 	}
 	return textsEN{}
 }
@@ -601,6 +604,8 @@ func languageName(l i18n.Lang) string {
 	switch l {
 	case i18n.German:
 		return "Deutsch"
+	case i18n.French:
+		return "Français"
 	}
 	return "English"
 }
@@ -610,6 +615,8 @@ func languageFlag(l i18n.Lang) string {
 	switch l {
 	case i18n.German:
 		return "🇩🇪"
+	case i18n.French:
+		return "🇫🇷"
 	}
 	return "🇬🇧"
 }

@@ -216,8 +216,11 @@ func T(ctx context.Context) Texts {
 }
 
 func textsOf(l i18n.Lang) Texts {
-	if l == i18n.German {
+	switch l {
+	case i18n.German:
 		return textsDE{}
+	case i18n.French:
+		return textsFR{}
 	}
 	return textsEN{}
 }
