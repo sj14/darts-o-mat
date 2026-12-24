@@ -1,9 +1,9 @@
 module github.com/sj14/darts-o-mat
 
-go 1.27.5
+go 1.27.4
 
 require (
-	github.com/crgimenes/glaze v0.0.89
+	github.com/crgimenes/glaze v0.0.88
 	github.com/ebitengine/purego v0.11.3
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/jackc/pgx/v5 v5.13.0
