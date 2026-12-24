@@ -66,7 +66,7 @@ func errorText(t view.Texts, err error) (string, bool) {
 		{account.ErrUsernameTaken, t.ErrUsernameTaken},
 		{account.ErrEmailTaken, t.ErrEmailTaken},
 		{account.ErrInvalidEmail, t.ErrInvalidEmail},
-		{account.ErrInvalidPassword, t.ErrInvalidPassword},
+		{account.ErrInvalidPassword, t.PasswordHint},
 		{service.ErrCaptcha, t.ErrCaptcha},
 		{service.ErrRegistrationClosed, t.RegistrationClosed},
 		{service.ErrTooManyLogins, t.ErrTooManyLogins},

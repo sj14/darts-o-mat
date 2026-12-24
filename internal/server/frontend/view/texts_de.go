@@ -256,16 +256,13 @@ func (textsDE) DeleteAccountConfirm() string {
 }
 func (textsDE) ErrWrongPassword() string    { return "Das Passwort ist falsch." }
 func (textsDE) ChangePasswordTitle() string { return "Passwort" }
-func (textsDE) ChangePasswordHint() string {
-	return "Gib dein aktuelles Passwort und ein neues mit mindestens 8 Zeichen ein. Hier bleibst du angemeldet, überall sonst wirst du abgemeldet."
+func (t textsDE) ChangePasswordHint() string {
+	return t.PasswordHint() + " Hier bleibst du angemeldet, überall sonst wirst du abgemeldet."
 }
 func (textsDE) CurrentPassword() string      { return "Aktuelles Passwort" }
 func (textsDE) NewPassword() string          { return "Neues Passwort" }
 func (textsDE) ChangePasswordButton() string { return "Passwort ändern" }
 func (textsDE) PasswordChanged() string      { return "Dein Passwort wurde geändert." }
-func (textsDE) ErrInvalidPassword() string {
-	return "Das Passwort muss 8 bis 72 Zeichen lang sein."
-}
 func (textsDE) ErrTooManyGuests(max int) string {
 	return "Du kannst höchstens " + strconv.Itoa(max) + " Gäste haben. Lösche Gäste, die du nicht mehr brauchst, unter „Einstellungen“."
 }
@@ -579,7 +576,9 @@ func (textsDE) DisplayName() string { return "Anzeigename" }
 func (textsDE) DisplayNameHint() string {
 	return "So heißt du im Spiel. Leer lassen, um den Benutzernamen zu verwenden."
 }
-func (textsDE) PasswordHint() string  { return "Mindestens 8 Zeichen." }
+func (textsDE) PasswordHint() string {
+	return "Das Passwort muss mindestens 8 Zeichen lang sein und darf höchstens 72 Byte umfassen. Umlaute und Emojis brauchen jeweils mehrere Byte."
+}
 func (textsDE) CreateAccount() string { return "Account anlegen" }
 func (textsDE) RegistrationClosed() string {
 	return "Dieser Server nimmt gerade keine neuen Registrierungen an."
@@ -752,7 +751,7 @@ func (textsDE) TournamentStatsHint() string { return "Über die beendeten Spiele
 func (textsDE) ErrLogin() string         { return "Benutzername oder Passwort ist falsch." }
 func (textsDE) ErrUsernameTaken() string { return "Dieser Benutzername ist schon vergeben." }
 func (textsDE) ErrRegisterInput() string {
-	return "Bitte Benutzername (3 bis 32 Zeichen: Buchstaben, Ziffern, . - _) und Passwort (mindestens 8 Zeichen) prüfen."
+	return "Bitte den Benutzernamen prüfen (3 bis 32 Zeichen: Buchstaben, Ziffern, . - _)."
 }
 func (textsDE) ErrEnterName() string { return "Bitte einen Namen eingeben." }
 func (textsDE) ErrGuestNameTaken() string {

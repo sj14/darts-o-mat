@@ -207,7 +207,6 @@ type Texts interface {
 	NewPassword() string
 	ChangePasswordButton() string
 	PasswordChanged() string
-	ErrInvalidPassword() string
 	ErrTooManyGuests(max int) string
 	ErrTooManyFriends(max int) string
 	ErrLastAdmin() string

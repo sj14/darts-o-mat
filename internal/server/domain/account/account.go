@@ -7,13 +7,14 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 )
 
 var (
 	ErrInvalidUsername = errors.New("username must be 3 to 32 characters: letters, digits, '.', '-' or '_'")
-	ErrInvalidPassword = errors.New("password must be 8 to 72 bytes long")
+	ErrInvalidPassword = errors.New("password must contain at least 8 characters and at most 72 UTF-8 bytes")
 	ErrInvalidEmail    = errors.New("enter a valid email address")
 	ErrUsernameTaken   = errors.New("username already taken")
 	ErrEmailTaken      = errors.New("email already taken")
@@ -86,7 +87,7 @@ func ValidateEmail(email string) error {
 
 func ValidatePassword(password string) error {
 	// bcrypt only supports up to 72 bytes.
-	if len(password) < 8 || len(password) > 72 {
+	if len(password) > 72 || utf8.RuneCountInString(password) < 8 {
 		return ErrInvalidPassword
 	}
 	return nil

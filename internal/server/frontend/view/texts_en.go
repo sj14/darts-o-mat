@@ -265,16 +265,13 @@ func (textsEN) DeleteAccountConfirm() string {
 }
 func (textsEN) ErrWrongPassword() string    { return "The password is wrong." }
 func (textsEN) ChangePasswordTitle() string { return "Password" }
-func (textsEN) ChangePasswordHint() string {
-	return "Enter your current password and a new one with at least 8 characters. You stay logged in here; everywhere else you are logged out."
+func (t textsEN) ChangePasswordHint() string {
+	return t.PasswordHint() + " You stay logged in here; everywhere else you are logged out."
 }
 func (textsEN) CurrentPassword() string      { return "Current password" }
 func (textsEN) NewPassword() string          { return "New password" }
 func (textsEN) ChangePasswordButton() string { return "Change password" }
 func (textsEN) PasswordChanged() string      { return "Your password was changed." }
-func (textsEN) ErrInvalidPassword() string {
-	return "The password must be 8 to 72 characters long."
-}
 func (textsEN) ErrTooManyGuests(max int) string {
 	return "You can have at most " + strconv.Itoa(max) + " guests. Delete guests you don't need anymore under “Settings”."
 }
@@ -600,7 +597,9 @@ func (textsEN) DisplayName() string { return "Display name" }
 func (textsEN) DisplayNameHint() string {
 	return "Your name in games. Leave it empty to use the username."
 }
-func (textsEN) PasswordHint() string  { return "At least 8 characters." }
+func (textsEN) PasswordHint() string {
+	return "Use at least 8 characters and at most 72 bytes for your password. Accented letters and emoji can take several bytes each."
+}
 func (textsEN) CreateAccount() string { return "Create account" }
 func (textsEN) RegistrationClosed() string {
 	return "This server doesn't take new registrations at the moment."
@@ -777,7 +776,7 @@ func (textsEN) TournamentStatsHint() string { return "Over the finished games of
 func (textsEN) ErrLogin() string         { return "Wrong username or password." }
 func (textsEN) ErrUsernameTaken() string { return "This username is already taken." }
 func (textsEN) ErrRegisterInput() string {
-	return "Please check the username (3 to 32 characters: letters, digits, . - _) and the password (at least 8 characters)."
+	return "Please check the username (3 to 32 characters: letters, digits, . - _)."
 }
 func (textsEN) ErrEnterName() string { return "Please enter a name." }
 func (textsEN) ErrGuestNameTaken() string {

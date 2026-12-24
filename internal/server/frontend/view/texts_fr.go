@@ -251,16 +251,13 @@ func (textsFR) DeleteAccountConfirm() string {
 }
 func (textsFR) ErrWrongPassword() string    { return "Le mot de passe est incorrect." }
 func (textsFR) ChangePasswordTitle() string { return "Mot de passe" }
-func (textsFR) ChangePasswordHint() string {
-	return "Saisissez votre mot de passe actuel et un nouveau d’au moins 8 caractères. Vous restez connecté ici ; vos autres sessions seront déconnectées."
+func (t textsFR) ChangePasswordHint() string {
+	return t.PasswordHint() + " Vous restez connecté ici ; vos autres sessions seront déconnectées."
 }
 func (textsFR) CurrentPassword() string      { return "Mot de passe actuel" }
 func (textsFR) NewPassword() string          { return "Nouveau mot de passe" }
 func (textsFR) ChangePasswordButton() string { return "Changer le mot de passe" }
 func (textsFR) PasswordChanged() string      { return "Votre mot de passe a été modifié." }
-func (textsFR) ErrInvalidPassword() string {
-	return "Le mot de passe doit comporter entre 8 et 72 caractères."
-}
 func (textsFR) ErrTooManyGuests(max int) string {
 	return "Vous pouvez avoir au maximum " + strconv.Itoa(max) + " invités. Supprimez ceux dont vous n’avez plus besoin dans « Réglages »."
 }
@@ -562,7 +559,9 @@ func (textsFR) DisplayName() string { return "Nom affiché" }
 func (textsFR) DisplayNameHint() string {
 	return "Votre nom dans les parties. Laissez vide pour utiliser votre identifiant."
 }
-func (textsFR) PasswordHint() string  { return "Au moins 8 caractères." }
+func (textsFR) PasswordHint() string {
+	return "Le mot de passe doit comporter au moins 8 caractères et ne pas dépasser 72 octets. Les lettres accentuées et les émojis occupent plusieurs octets chacun."
+}
 func (textsFR) CreateAccount() string { return "Créer un compte" }
 func (textsFR) RegistrationClosed() string {
 	return "Ce serveur n’accepte pas de nouvelles inscriptions pour le moment."
@@ -734,7 +733,7 @@ func (textsFR) TournamentStatsHint() string { return "Sur les parties terminées
 func (textsFR) ErrLogin() string            { return "Identifiant ou mot de passe incorrect." }
 func (textsFR) ErrUsernameTaken() string    { return "Cet identifiant est déjà pris." }
 func (textsFR) ErrRegisterInput() string {
-	return "Vérifiez l’identifiant (3 à 32 caractères : lettres, chiffres, . - _) et le mot de passe (au moins 8 caractères)."
+	return "Vérifiez l’identifiant (3 à 32 caractères : lettres, chiffres, . - _)."
 }
 func (textsFR) ErrEnterName() string      { return "Veuillez saisir un nom." }
 func (textsFR) ErrGuestNameTaken() string { return "Vous avez déjà un joueur portant ce nom." }
