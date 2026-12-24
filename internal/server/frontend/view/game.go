@@ -5,8 +5,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/voices"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 	m "github.com/sj14/htmlements"
 	h "github.com/sj14/htmlements/html"
@@ -14,12 +16,16 @@ import (
 	"github.com/sj14/htmlements/svg"
 )
 
-func Game(user string, v service.GameView, errMsg string) m.Component {
+func Game(user string, v service.GameView, errMsg string, packs []voices.Voice) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
+		var caller m.Component = m.Fragment()
+		if v.Game.Mode == game.ModeX01 && len(packs) > 0 {
+			caller = callerControls(T(ctx), packs)
+		}
 		// The server pushes the board whenever the game changes (darts from the cameras or
 		// other devices, answered invitations); the board element swaps itself on "board".
 		// After a lost connection connection.js fetches the board again (data-refresh).
-		return pageLayout(ctx, modeLabel(T(ctx), v.Game.Settings), user, h.Div{
+		return pageLayout(ctx, modeLabel(T(ctx), v.Game.Settings), user, caller, h.Div{
 			Data: h.Data{"refresh": "#board"},
 			Ext: m.Attrs(
 				htmx.Attrs{Ext: "sse"},
@@ -29,6 +35,54 @@ func Game(user string, v service.GameView, errMsg string) m.Component {
 			Board(v, errMsg),
 		))
 	})
+}
+
+// Keep the controls outside #board so live updates don't interrupt a selection.
+func callerControls(t Texts, packs []voices.Voice) m.Component {
+	level := func(id, label string) h.Label {
+		return h.Label{Class: "flex items-center gap-2"}.With(
+			h.Text(label),
+			h.Input{Type: h.InputRange, ID: id, Min: "0", Max: "100", Value: new("100"), Class: "slider w-full text-emerald-300"},
+		)
+	}
+	return h.Details{ID: "caller", Class: "mb-4 text-sm text-white/70"}.With(
+		h.Summary{Class: "cursor-pointer", Text: t.Caller()},
+		h.Div{Class: "mt-2 flex flex-wrap items-center gap-3"}.With(
+			h.Select{ID: "caller-voice", Class: inputClass, Aria: &h.Aria{Label: t.Caller()}}.With(
+				h.Option{Value: new(""), Text: t.CallerOff()},
+				m.For(packs, func(pack voices.Voice) h.Option {
+					return h.Option{Value: new(pack.ID), Text: pack.Name + " (" + pack.Language + ")"}
+				}),
+			),
+			h.Button{ID: "caller-preview", Type: h.ButtonButton, Class: btnSecondary, Text: t.CallerPreview()},
+			level("caller-level", t.CallerVolume()),
+			level("effects-level", t.EffectsVolume()),
+		),
+	)
+}
+
+func boardSounds(v service.GameView) h.Data {
+	data := h.Data{"sound": soundKind(v), "sound-id": soundID(v)}
+	visit, ok := latestX01Visit(v)
+	if !ok || v.Game.Aborted() {
+		return data
+	}
+	st := v.Common()
+	final := visit.Darts[len(visit.Darts)-1]
+	data["call-id"] = strconv.FormatInt(final.ID, 10)
+	switch {
+	case st.GameOver:
+		data["call"] = "match"
+	case st.SetWinner != nil:
+		data["call"] = "set"
+	case st.LegWinner != nil:
+		data["call"] = "leg"
+	case visit.Bust:
+		data["call"] = "bust"
+	default:
+		data["call"] = strconv.FormatUint(visit.Points, 10)
+	}
+	return data
 }
 
 // Board is the part of the game page that htmx replaces after every dart.
@@ -220,7 +274,7 @@ func lobby(v service.GameView, errMsg string) m.Component {
 		}
 		return h.Div{
 			ID:   "board",
-			Data: h.Data{"sound": soundKind(v), "sound-id": soundID(v)},
+			Data: boardSounds(v),
 			Ext: m.Attrs(
 				htmx.Attrs{Swap: htmx.OuterHTML},
 				htmx.SSE{Swap: "board"},
@@ -370,7 +424,7 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool,
 		}
 		return h.Div{
 			ID:   "board",
-			Data: h.Data{"sound": soundKind(v), "sound-id": soundID(v)},
+			Data: boardSounds(v),
 			Ext: m.Attrs(
 				htmx.Attrs{Swap: htmx.OuterHTML, Sync: "this:drop"},
 				htmx.SSE{Swap: "board"},

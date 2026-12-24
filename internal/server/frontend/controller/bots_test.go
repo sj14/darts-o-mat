@@ -13,6 +13,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/bot"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/voices"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 	"github.com/sj14/darts-o-mat/internal/server/store"
 	"golang.org/x/crypto/bcrypt"
@@ -50,7 +51,7 @@ func newBotSite(t *testing.T) *botSite {
 		t.Fatal(err)
 	}
 	return &botSite{
-		h: New(svc).Routes(), svc: svc, acc: acc, gameID: v.Game.ID,
+		h: New(svc, voices.Library{}).Routes(), svc: svc, acc: acc, gameID: v.Game.ID,
 		cookie: &http.Cookie{Name: "darts_session", Value: token},
 	}
 }

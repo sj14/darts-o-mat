@@ -545,15 +545,24 @@ func isLatest(v service.GameView, d throw.Dart) bool {
 	return len(v.Darts) > 0 && v.Darts[len(v.Darts)-1].ID == d.ID && d.IsDart()
 }
 
-// latestTurnEvent is "180" or "bust" if the dart just thrown completed such a turn in X01,
-// empty otherwise.
-func latestTurnEvent(v service.GameView) string {
+// latestX01Visit includes a trailing takeout: a camera can submit missing
+// darts and the takeout in one update.
+func latestX01Visit(v service.GameView) (x01.Turn, bool) {
 	st, ok := v.State.(x01.State)
-	if !ok || len(st.Turns) == 0 || len(v.Darts) == 0 || !v.Darts[len(v.Darts)-1].IsDart() {
-		return ""
+	if !ok || len(st.Turns) == 0 || len(v.Darts) == 0 {
+		return x01.Turn{}, false
+	}
+	last := len(v.Darts) - 1
+	if v.Darts[last].Takeout {
+		last--
 	}
 	t := st.Turns[len(st.Turns)-1]
-	if len(t.Darts) == 0 || t.Darts[len(t.Darts)-1].ID != v.Darts[len(v.Darts)-1].ID || !t.Complete {
+	return t, last >= 0 && t.Complete && len(t.Darts) > 0 && t.Darts[len(t.Darts)-1].ID == v.Darts[last].ID
+}
+
+func latestTurnEvent(v service.GameView) string {
+	t, ok := latestX01Visit(v)
+	if !ok || !v.Darts[len(v.Darts)-1].IsDart() {
 		return ""
 	}
 	switch {

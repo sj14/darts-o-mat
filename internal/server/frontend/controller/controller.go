@@ -13,16 +13,18 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/auth"
 	"github.com/sj14/darts-o-mat/internal/server/domain/page"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/voices"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 	m "github.com/sj14/htmlements"
 )
 
 type Controller struct {
-	svc *service.Service
+	svc    *service.Service
+	voices voices.Library
 }
 
-func New(svc *service.Service) *Controller {
-	return &Controller{svc: svc}
+func New(svc *service.Service, library voices.Library) *Controller {
+	return &Controller{svc: svc, voices: library}
 }
 
 func (c *Controller) Routes() http.Handler {
@@ -47,6 +49,7 @@ func (c *Controller) Routes() http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(auth.Require(c.svc, c.loggedOut))
 		r.Use(inputMiddleware)
+		r.Get("/voices/*", http.StripPrefix("/voices/", c.voices).ServeHTTP)
 
 		r.Get("/", c.home)
 		r.Get("/training/goal", c.trainingGoal)

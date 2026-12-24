@@ -149,3 +149,27 @@ During the game you see the average, hit rate or marks per round and a small sta
 Under **Statistics → Target training**, you'll find how often you hit what you aimed at in Segment training and Around the Clock. For example, a single while aiming at a double counts as a missed double. Choose **Around the Clock** or **Shanghai** to see its wins and best leg separately. Around the Clock includes the full 1–20 sequence with **Any field**, with or without the bull or skips.
 
 Under "Boards" you can create your dartboards (e.g. basement, club) and select them when starting a game; the board you used last is preselected. To have darts detected automatically, see [playing with cameras](../../README.md#playing-with-cameras).
+
+## X01 caller
+
+The caller announces finished visits, busts and wins. It is off by default.
+This build includes no recordings. The controls appear when a voice is installed.
+
+1. Find the **Local voices** directory in the server startup log. It defaults
+   to `voices` in the working directory. To choose another location, set
+   `-voices-dir` or `DARTS_O_MAT_VOICES_DIR`. For example, for the Linux
+   service use `Environment=DARTS_O_MAT_VOICES_DIR=/srv/darts/voices` under
+   `[Service]` in `sudo systemctl edit darts-o-mat`. For Docker, mount the
+   folder with `-v /srv/darts/voices:/data/voices:ro` before the image name.
+2. Put each pack in its own folder there, for example `club-en`. Use a unique
+   folder name with lowercase letters, digits and hyphens. The server needs
+   read access. All signed-in users can listen to the clips.
+3. Each folder needs a `voice.json` file such as `{"name":"Club caller","language":"en"}`,
+   one MP3 for every number from `0.mp3` to `180.mp3` without leading zeros,
+   plus `bust.mp3`, `leg.mp3`, `set.mp3` and `match.mp3`.
+4. Restart the server and reload the game page. Check the startup log if a
+   pack is missing. On multiple servers, install the same packs on each.
+5. In an X01 game, turn sound on, open **X01 caller**, choose a voice and
+   press **Preview voice**. Set **Effects volume** to zero for speech alone.
+   The browser remembers the voice and volumes on this device. The sound
+   button at the top mutes both.
