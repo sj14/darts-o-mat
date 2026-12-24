@@ -14,12 +14,13 @@ import (
 	"strings"
 )
 
-// Lang is a language, as the primary subtag of a language tag (en, de).
+// Lang is a language, as the primary subtag of a language tag (en, de, fr).
 type Lang string
 
 const (
 	English Lang = "en"
 	German  Lang = "de"
+	French  Lang = "fr"
 )
 
 // Default is the language when neither the account nor the browser asks for a
@@ -27,7 +28,7 @@ const (
 const Default = English
 
 // Supported are the languages there are texts for, the default first.
-var Supported = []Lang{English, German}
+var Supported = []Lang{English, German, French}
 
 // Parse returns the supported language of a tag (de, de-AT, EN), false if there is none.
 func Parse(tag string) (Lang, bool) {

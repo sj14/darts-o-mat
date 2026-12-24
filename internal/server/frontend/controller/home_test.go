@@ -79,6 +79,7 @@ func TestTrainingClockPreset(t *testing.T) {
 	}{
 		{"en", "/?mode=segment_training&preset=around-the-clock", "Reach the end of the sequence"},
 		{"de", "/?mode=segment_training&preset=around-the-clock", "Ende der Reihenfolge erreichen"},
+		{"fr", "/?mode=segment_training&preset=around-the-clock", "Atteindre la fin de la séquence"},
 	} {
 		t.Run(tc.language, func(t *testing.T) {
 			t.Parallel()
@@ -222,6 +223,7 @@ func TestTrainingRulesAcrossPages(t *testing.T) {
 	}{
 		{"en", "Random", "Ascending", "Each round", "After 1 step", "scores one hit"},
 		{"de", "Zufällig", "Aufsteigend", "Jede Runde", "Nach 1 Schritt", "einen Treffer"},
+		{"fr", "Aléatoire", "Croissant", "À chaque tour", "Après 1 étape", "compte pour une réussite"},
 	} {
 		t.Run(tc.language, func(t *testing.T) {
 			t.Parallel()

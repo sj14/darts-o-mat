@@ -2,7 +2,7 @@
 
 Detects darts with the cameras at your board and enters them into the running game on the [darts-o-mat server](../darts-o-mat/README.md). Part of [darts-o-mat](../../README.md).
 
-The detection is still in progress, but already works for normal throws. It runs on macOS, Linux and Windows, on a desktop or headless (e.g. a Raspberry Pi next to the board), and needs no further programs. Tested with the three cameras of an Autodarts DIY kit. Its interface is in English or German, following your browser (or, in its own window, your system).
+The detection is still in progress, but already works for normal throws. It runs on macOS, Linux and Windows, on a desktop or headless (e.g. a Raspberry Pi next to the board), and needs no further programs. Tested with the three cameras of an Autodarts DIY kit. Its interface is in English, German or French, following your browser (or, in its own window, your system).
 
 ## Requirements
 
