@@ -153,7 +153,7 @@ Under "Boards" you can create your dartboards (e.g. basement, club) and select t
 ## X01 caller
 
 The caller announces finished visits, busts and wins. It is off by default.
-This build includes no recordings. The controls appear when a voice is installed.
+The controls appear only when you install a local voice pack.
 
 1. Find the **Local voices** directory in the server startup log. It defaults
    to `voices` in the working directory. To choose another location, set
@@ -164,9 +164,12 @@ This build includes no recordings. The controls appear when a voice is installed
 2. Put each pack in its own folder there, for example `club-en`. Use a unique
    folder name with lowercase letters, digits and hyphens. The server needs
    read access. All signed-in users can listen to the clips.
-3. Each folder needs a `voice.json` file such as `{"name":"Club caller","language":"en"}`,
-   one MP3 for every number from `0.mp3` to `180.mp3` without leading zeros,
-   plus `bust.mp3`, `leg.mp3`, `set.mp3` and `match.mp3`.
+3. Each folder needs a `voice.json` file such as `{"name":"Club caller","language":"en"}`.
+   Choose one format and file extension for the whole pack: **MP3** (`.mp3`),
+   **Ogg Vorbis** (`.ogg`) or **Ogg Opus** (`.opus` or `.ogg`). Your browser
+   must support the format. Include all 185 clips: for example, `0.opus`
+   through `180.opus` without leading zeros, plus `bust.opus`, `leg.opus`,
+   `set.opus` and `match.opus`. The server detects the format automatically.
 4. Restart the server and reload the game page. Check the startup log if a
    pack is missing. On multiple servers, install the same packs on each.
 5. In an X01 game, turn sound on, open **X01 caller**, choose a voice and

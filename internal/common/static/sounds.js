@@ -93,7 +93,7 @@
     const controller = new AbortController();
     request = controller;
     try {
-      const response = await fetch(`/voices/${voice.value}/${key}.mp3`, { signal: controller.signal });
+      const response = await fetch(`/voices/${voice.value}/${key}`, { signal: controller.signal });
       if (!response.ok) return;
       const buffer = await a.decodeAudioData(await response.arrayBuffer());
       // Decoding can finish after a newer visit or an undo.

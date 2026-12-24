@@ -4,7 +4,6 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 ## Game page
 
-- Produce [English and German X01 caller packs](../../docs/projects/2026-12-darts-caller.md) (2026-12-24): the player accepts local packs; bundled recordings need redistributable voices and a choice of delivery first.
 - Enter a dart's position with a second click into the board, so darts entered by hand reach the heatmap (left out 2026-11-21: a click on the board enters only the field, without a position).
 
 ## Game modes

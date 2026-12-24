@@ -2,14 +2,13 @@
 
 **Goal** — Announce each finished visit in a tournament voice, from a
 matter-of-fact “Forty-five” to a drawn-out “One hundred and eighty!”
-Generate the clips once and ship them with darts-o-mat. Playing on a local
-network needs no internet connection, speech service or installed voices.
+Operators install local voice packs separately. Playing on a local
+network needs no internet connection or speech service.
 
 ## 1. Choose the voices by ear
 
-Start with one English and one German voice. Before generating either full
-set, check that the voice and generator terms allow redistribution of the
-audio in the public repository, binaries and forks, including commercial use.
+Before sharing a pack, check that the voice and generator terms allow
+redistribution of the audio.
 Record the source, terms, required credits, model version and generation
 settings alongside the clips.
 
@@ -30,26 +29,21 @@ normal game pace. Choose the voices and delivery before producing the rest.
 Keep **one recording per score per voice**. The delivery is part of the
 recording, so five levels of excitement cost the same as one. Use “No score”
 for zero and separate clips for a bust and for winning a leg, set or match.
-Keep a script mapping each clip key to its spoken text in both languages.
+Keep a script mapping each clip key to its spoken text.
 
-Trim silence, match perceived loudness and try mono MP3 at 48 kbit/s.
-At 1.5 seconds on average, 181 score clips would take about 1.63 MB per
-voice, or 3.26 MB for both, before special calls and file overhead. Measure
-the actual packs and the server binary before and after embedding them.
-
-Commit the compressed clips and embed them under `internal/server/frontend`
-so darts-o-cam does not carry them. Serve cacheable files from the game’s
-own origin. Ordinary builds need only the finished files.
+Trim silence and match perceived loudness. Use one codec and extension
+per pack: MP3, Ogg Vorbis or Ogg Opus. Check the file extension and audio
+header at startup. Serve clips by key so the browser needs no format setting.
 
 ## 3. Let operators add local voices
 
-Always offer the bundled voices. Look for additional voice packs in the
+Look for voice packs in the
 server’s `voices/` directory, relative to its working directory by default.
 Allow an explicit path via `-voices-dir` or `DARTS_O_MAT_VOICES_DIR`.
 The default directory is optional. Log the resolved path at startup so
 operators know where to put packs.
 
-Use the same file layout and clip keys for bundled and local packs:
+Example MP3 pack:
 
 ```text
 voices/
@@ -65,7 +59,7 @@ voices/
     match.mp3
 ```
 
-The folder name is the stable voice ID. Reserve the bundled IDs and accept
+The folder name is the stable voice ID. Accept
 only simple IDs made of lowercase ASCII letters, digits and hyphens. Scan
 once at startup. Skip invalid or incomplete packs with a log message naming
 the problem. This keeps one voice throughout a match and avoids a file
@@ -97,15 +91,15 @@ or undecodable clip must never delay play or disable effects.
 
 ## 5. Add controls and verify playback
 
-- Offer **Off** (default), both bundled voices and all valid local voices
+- Offer **Off** (default) and all valid local voices
   by name and language beside the game’s sound controls, independent of the
   interface language. Add a preview and separate volume sliders. Remember
   the voice ID and levels per device in `localStorage`. If a saved voice
   disappears, show Off until the player selects another.
 - Check startup with no directory, a valid pack alongside a broken one,
-  a reserved ID and a symlink outside the pack. Verify that only registered
-  clips can be downloaded and the bundled voices remain available.
-- Check every call key has audio in both languages. Cover early busts,
+  mixed formats and a symlink outside the pack. Verify that only registered
+  clips can be downloaded.
+- Check every call key has audio in each pack. Cover early busts,
   zero, 180 and win precedence in the view tests.
 - Try manual, camera and bot visits in desktop and mobile browsers. Check
   duplicate updates, rapid undo, blocked autoplay and speech with effects
@@ -120,5 +114,5 @@ or undecodable clip must never delay play or disable effects.
 Try “You require …” at the start of a finishable visit using the existing
 checkout rules. Listen to the prefix with the score clips first: an excited
 “140!” may sound wrong for a remaining score. Price a neutral set separately
-before adding it or more bundled voices. Player names would require dynamic speech
+before adding it. Player names would require dynamic speech
 and fall outside the fixed recording set.

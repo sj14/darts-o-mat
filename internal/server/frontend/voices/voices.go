@@ -4,7 +4,6 @@ package voices
 import (
 	"bytes"
 	"crypto/sha256"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,9 +18,6 @@ import (
 	"time"
 )
 
-//go:embed bundled
-var bundled embed.FS
-
 var validID = regexp.MustCompile(`^[a-z0-9-]+$`)
 
 type Voice struct {
@@ -32,25 +28,16 @@ type Voice struct {
 
 type Library struct {
 	Voices []Voice
-	clips  map[string][]byte
+	clips  map[string]clip
+}
+
+type clip struct {
+	data        []byte
+	contentType string
 }
 
 func Load(dir string) Library {
-	lib := Library{clips: make(map[string][]byte)}
-	packs, err := fs.ReadDir(bundled, "bundled")
-	if err != nil {
-		log.Printf("bundled voices: %v", err)
-	}
-	for _, pack := range packs {
-		if pack.IsDir() {
-			files, err := fs.Sub(bundled, "bundled/"+pack.Name())
-			if err != nil {
-				log.Printf("bundled voice %s: %v", pack.Name(), err)
-				continue
-			}
-			lib.register(pack.Name(), files)
-		}
-	}
+	lib := Library{clips: make(map[string]clip)}
 	if abs, err := filepath.Abs(dir); err == nil {
 		log.Printf("Local voices: %s", abs)
 	}
@@ -67,24 +54,43 @@ func Load(dir string) Library {
 			log.Printf("voice %s: %v", entry.Name(), err)
 			continue
 		}
-		lib.register(entry.Name(), root.FS())
+		if err := lib.add(entry.Name(), root.FS()); err != nil {
+			log.Printf("skipping voice %q: %v", entry.Name(), err)
+		}
 		root.Close()
 	}
 	return lib
 }
 
-func (lib *Library) register(id string, files fs.FS) {
-	if err := lib.add(id, files); err != nil {
-		log.Printf("skipping voice %q: %v", id, err)
+// Ogg's first packet follows the page header and its segment table.
+// Check the identification signature; decoding is left to the browser.
+func audioType(ext string, data []byte) string {
+	if ext == ".mp3" {
+		if bytes.HasPrefix(data, []byte("ID3")) || len(data) >= 4 && data[0] == 0xff && data[1]&0xe6 == 0xe2 {
+			return "audio/mpeg"
+		}
+		return ""
 	}
+	if len(data) < 28 || !bytes.HasPrefix(data, []byte("OggS")) {
+		return ""
+	}
+	start := 27 + int(data[26])
+	if start >= len(data) {
+		return ""
+	}
+	packet := data[start:]
+	if bytes.HasPrefix(packet, []byte("OpusHead")) {
+		return "audio/ogg; codecs=opus"
+	}
+	if ext == ".ogg" && bytes.HasPrefix(packet, []byte("\x01vorbis")) {
+		return "audio/ogg; codecs=vorbis"
+	}
+	return ""
 }
 
 func (lib *Library) add(id string, files fs.FS) error {
 	if !validID.MatchString(id) {
 		return errors.New("expected lowercase letters, digits or hyphens")
-	}
-	if _, exists := lib.clips[id+"/0.mp3"]; exists {
-		return errors.New("duplicate voice ID")
 	}
 	data, err := fs.ReadFile(files, "voice.json")
 	if err != nil {
@@ -97,14 +103,34 @@ func (lib *Library) add(id string, files fs.FS) error {
 	if strings.TrimSpace(voice.Name) == "" || strings.TrimSpace(voice.Language) == "" {
 		return errors.New("voice.json needs a name and language")
 	}
-	names := []string{"bust.mp3", "leg.mp3", "set.mp3", "match.mp3"}
+	entries, err := fs.ReadDir(files, ".")
+	if err != nil {
+		return err
+	}
+	var ext string
+	for _, entry := range entries {
+		suffix := filepath.Ext(entry.Name())
+		if suffix != ".mp3" && suffix != ".ogg" && suffix != ".opus" {
+			continue
+		}
+		if ext != "" && ext != suffix {
+			return fmt.Errorf("mixed file extensions: %s and %s", ext, suffix)
+		}
+		ext = suffix
+	}
+	if ext == "" {
+		return errors.New("expected .mp3, .ogg or .opus clips")
+	}
+	keys := []string{"bust", "leg", "set", "match"}
 	for score := 0; score <= 180; score++ {
-		names = append(names, fmt.Sprintf("%d.mp3", score))
+		keys = append(keys, fmt.Sprint(score))
 	}
 	// Publish only complete packs. Keep a snapshot so a replacement on disk
 	// cannot change what is served halfway through a game.
-	clips := make(map[string][]byte)
-	for _, name := range names {
+	clips := make(map[string]clip)
+	var format string
+	for _, key := range keys {
+		name := key + ext
 		info, err := fs.Stat(files, name)
 		if err != nil {
 			return err
@@ -112,11 +138,19 @@ func (lib *Library) add(id string, files fs.FS) error {
 		if !info.Mode().IsRegular() || info.Size() == 0 {
 			return fmt.Errorf("%s must be a non-empty regular file", name)
 		}
-		clip, err := fs.ReadFile(files, name)
+		data, err := fs.ReadFile(files, name)
 		if err != nil {
 			return err
 		}
-		clips[id+"/"+name] = clip
+		kind := audioType(ext, data)
+		if kind == "" {
+			return fmt.Errorf("%s: unsupported audio header", name)
+		}
+		if format != "" && format != kind {
+			return fmt.Errorf("%s: got %s, expected %s", name, kind, format)
+		}
+		format = kind
+		clips[id+"/"+key] = clip{data, kind}
 	}
 	lib.Voices = append(lib.Voices, voice)
 	maps.Copy(lib.clips, clips)
@@ -129,8 +163,8 @@ func (lib Library) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "audio/mpeg")
-	w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(clip)))
+	w.Header().Set("Content-Type", clip.contentType)
+	w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(clip.data)))
 	w.Header().Set("Cache-Control", "private, no-cache")
-	http.ServeContent(w, r, r.URL.Path, time.Time{}, bytes.NewReader(clip))
+	http.ServeContent(w, r, r.URL.Path, time.Time{}, bytes.NewReader(clip.data))
 }
