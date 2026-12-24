@@ -5,9 +5,9 @@ import (
 	"database/sql"
 	"strings"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/skudra-go/ant"
 	"github.com/skudra-go/ant/dialect/postgres"
+	_ "github.com/skudra-go/ant/dialect/postgres/pgxext" // Registers pgx and enables native reads.
 	"github.com/skudra-go/ant/dialect/sqlite"
 	_ "modernc.org/sqlite"
 )
