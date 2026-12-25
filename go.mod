@@ -8,7 +8,7 @@ require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/sj14/htmlements v0.0.0-20261222115048-3aace3a84d4b
-	github.com/skudra-go/ant v0.11.0
+	github.com/skudra-go/ant v0.11.1
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
