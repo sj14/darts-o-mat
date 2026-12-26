@@ -134,7 +134,7 @@ func recentGames(ctx context.Context, views []service.GameView) h.Section {
 			return h.Li{}.With(
 				h.A{Href: gameURL(v.Game.ID, ""), Class: "block rounded-2xl px-3 py-2.5 transition hover:bg-white/5"}.With(
 					h.Div{Class: "flex items-center justify-between gap-2"}.With(
-						h.Span{Class: "font-display text-xl font-semibold uppercase", Text: modeLabel(t, v.Game.Settings)}, badge,
+						h.Span{Class: "font-display text-xl font-semibold uppercase", Text: shortModeName(t, v.Game.Settings)}, badge,
 					),
 					h.Div{Class: "text-sm text-white/50", Text: playerNames(ctx, v, v.Game.PlayerIDs())},
 				),

@@ -224,6 +224,19 @@ func boardHeat(v service.GameView, p progress) (stats.Heat, bool) {
 }
 
 func modeName(t Texts, g game.Settings) string {
+	label := shortModeName(t, g)
+	if r, ok := g.Rules.(*segmenttraining.Settings); ok && r.IsClock() {
+		if r.Bull {
+			label += t.WithBull()
+		}
+		if r.MultiplierSkips {
+			label += t.MultiplierSkips()
+		}
+	}
+	return label
+}
+
+func shortModeName(t Texts, g game.Settings) string {
 	switch g.Mode {
 	case game.ModeX01:
 		r := g.Rules.(*x01.Settings)
@@ -233,17 +246,10 @@ func modeName(t Texts, g game.Settings) string {
 		if r.Shanghai {
 			return t.Shanghai()
 		}
-		if !r.IsClock() {
-			return t.SegmentTraining()
+		if r.IsClock() {
+			return t.AroundTheClock()
 		}
-		label := t.AroundTheClock()
-		if r.Bull {
-			label += t.WithBull()
-		}
-		if r.MultiplierSkips {
-			label += t.MultiplierSkips()
-		}
-		return label
+		return t.SegmentTraining()
 	case game.ModeCricket:
 		label := t.Cricket()
 		r := g.Rules.(*cricket.Settings)

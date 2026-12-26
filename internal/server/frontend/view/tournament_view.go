@@ -375,7 +375,7 @@ func tournamentList(t Texts, views []service.TournamentView) m.Component {
 						h.Span{Class: "font-display text-xl font-semibold uppercase", Text: "🏆 " + formatName(t, v.Tournament.Format)},
 						tournamentBadge(t, v),
 					),
-					h.Div{Class: "text-sm text-white/50", Text: modeLabel(t, v.Tournament.Settings) + " · " + t.PlayerCount(len(v.Players))},
+					h.Div{Class: "text-sm text-white/50", Text: shortModeName(t, v.Tournament.Settings) + " · " + t.PlayerCount(len(v.Players))},
 				),
 			)
 		}),
