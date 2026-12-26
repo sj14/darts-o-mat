@@ -37,7 +37,7 @@ func (c *Controller) renderGame(w http.ResponseWriter, r *http.Request, status i
 		serverError(w, err)
 		return
 	}
-	render(w, r, status, view.Game(acc.Username, v, errMsg))
+	render(w, r, status, view.Game(acc.Username, v, errMsg, c.voices.Voices))
 }
 
 // gameEvents streams the board to the game page whenever the game changes, as

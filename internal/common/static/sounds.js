@@ -1,4 +1,4 @@
-// Sounds of the game page, synthesized with the Web Audio API (no audio files).
+// Game page audio: synthesized effects and optional recorded calls.
 //
 // The server marks the board with the kind of the last log entry (data-sound) and its
 // id (data-sound-id). A sound plays when the board is swapped in with a newer entry,
@@ -19,7 +19,15 @@
   // raises them all (user's wish 2026-10-18: too quiet) and the compressor limits peaks.
   const volume = 5;
   let ctx = null;
-  let bus = null; // everything plays through it: louder, with a limiter against clipping
+  let bus = null; // synthesized effects
+  let speech = null;
+  let request = null;
+  let source = null;
+  let playback = Promise.resolve();
+  const voice = document.getElementById("caller-voice");
+  const preview = document.getElementById("caller-preview");
+  const voiceLevel = document.getElementById("caller-level");
+  const effectsLevel = document.getElementById("effects-level");
   let lastID = null;
   let freshID = null; // the entry that came in last as a newer one, at freshAt
   let freshAt = 0;
@@ -56,11 +64,85 @@
       limiter.attack.value = 0.002;
       limiter.release.value = 0.1;
       bus = ctx.createGain();
-      bus.gain.value = volume;
+      speech = ctx.createGain();
+      updateLevels();
+      speech.connect(limiter);
       bus.connect(limiter).connect(ctx.destination);
     }
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
     return ctx;
+  }
+
+  function updateLevels() {
+    if (!ctx) return;
+    bus.gain.value = effectsLevel ? volume * effectsLevel.valueAsNumber / 100 : volume;
+    speech.gain.value = voiceLevel ? voiceLevel.valueAsNumber / 100 : 0;
+  }
+
+  function stopCall() {
+    request?.abort();
+    request = null;
+    source?.stop();
+    source = null;
+    playback = Promise.resolve();
+  }
+
+  function availableClips() {
+    return voice.selectedOptions[0]?.dataset.clips?.split(" ") ?? [];
+  }
+
+  function announce(keys, append = false) {
+    if (!append) stopCall();
+    if (!voice?.value || !enabled() || !voiceLevel.valueAsNumber) return;
+    const clips = availableClips();
+    if (!keys.every(key => clips.includes(key))) return;
+    const a = audio();
+    if (!a) return;
+    request ??= new AbortController();
+    playback = playClips(a, keys, request.signal, playback);
+  }
+
+  async function playClips(a, keys, signal, previous) {
+    try {
+      // Decode the entire phrase before speaking its first word.
+      const buffers = await Promise.all(keys.map(async key => {
+        const response = await fetch(`/voices/${voice.value}/${key}`, { signal });
+        if (!response.ok) throw new Error(`Clip ${key}: ${response.status}`);
+        return a.decodeAudioData(await response.arrayBuffer());
+      }));
+      await previous;
+      for (const buffer of buffers) {
+        if (signal.aborted || a.state !== "running" || !enabled()) return;
+        source = a.createBufferSource();
+        source.buffer = buffer;
+        source.connect(speech);
+        await new Promise(resolve => {
+          source.onended = resolve;
+          source.start();
+        });
+      }
+    } catch (error) {
+      if (!signal.aborted) console.warn("Caller:", error);
+    }
+  }
+
+  if (voice) {
+    for (const control of [voice, voiceLevel, effectsLevel]) {
+      try {
+        const saved = localStorage.getItem(storageKey + "-" + control.id);
+        if (saved !== null) control.value = saved;
+      } catch {}
+      control.addEventListener("input", () => {
+        try {
+          localStorage.setItem(storageKey + "-" + control.id, control.value);
+        } catch {}
+        if (control === voice || !voiceLevel.valueAsNumber) stopCall();
+        updateLevels();
+        updateToggle();
+      });
+    }
+    if (!voice.value) voice.value = "";
+    preview.addEventListener("click", () => announce([availableClips()[0]]));
   }
 
   function blocked() {
@@ -179,14 +261,21 @@
       board.dataset.fresh = "";
       board.style.setProperty("--fresh-delay", `${freshAt - now}ms`);
     }
+    if (lastID !== null && id < lastID) stopCall();
     if (lastID !== null && enabled()) {
       const play = id > lastID ? sounds[board.dataset.sound] : id < lastID ? sounds.undo : null;
       if (play) play();
+      if (id > lastID) {
+        if (Number(board.dataset.callId) > lastID) announce(board.dataset.call.split(" "));
+        // Manual entry starts the next visit immediately; cameras wait for takeout.
+        if (board.dataset.checkout) announce(["checkout", board.dataset.checkout], true);
+      }
     }
     lastID = id;
   }
 
   function updateToggle() {
+    if (preview) preview.disabled = !voice.value || !enabled() || !voiceLevel.valueAsNumber;
     const toggle = document.getElementById("sound-toggle");
     if (!toggle) return;
     toggle.hidden = !document.getElementById("board");
@@ -201,6 +290,7 @@
     if (!e.target.closest("#sound-toggle")) return;
     // While blocked, the click only allows the sound instead of turning it off.
     if (!unlocking) setEnabled(!enabled());
+    if (!enabled()) stopCall();
     updateToggle();
     if (enabled()) sounds.hit();
   });

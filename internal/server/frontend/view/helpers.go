@@ -34,7 +34,8 @@ import (
 // progress is the part of the game state that is the same for all modes.
 type progress struct {
 	turn.State
-	Aborted bool
+	Aborted  bool
+	checkout []throw.Dart
 }
 
 func progressOf(v service.GameView) progress {
@@ -545,15 +546,49 @@ func isLatest(v service.GameView, d throw.Dart) bool {
 	return len(v.Darts) > 0 && v.Darts[len(v.Darts)-1].ID == d.ID && d.IsDart()
 }
 
-// latestTurnEvent is "180" or "bust" if the dart just thrown completed such a turn in X01,
-// empty otherwise.
+// isLatestVisit includes a trailing takeout: a camera can submit missing
+// darts and the takeout in one update.
+func isLatestVisit(v service.GameView, t turn.Visit) bool {
+	if !t.Complete || len(t.Darts) == 0 || len(v.Darts) == 0 {
+		return false
+	}
+	last := len(v.Darts) - 1
+	if v.Darts[last].Takeout {
+		last--
+	}
+	return last >= 0 && t.Darts[len(t.Darts)-1].ID == v.Darts[last].ID
+}
+
+func latestVisitCall(v service.GameView) (turn.Visit, string) {
+	switch st := v.State.(type) {
+	case x01.State:
+		if len(st.Turns) > 0 {
+			t := st.Turns[len(st.Turns)-1]
+			if t.Bust {
+				return t.Visit, "bust"
+			}
+			return t.Visit, strconv.FormatUint(t.Points, 10)
+		}
+	case cricket.State:
+		if len(st.Turns) > 0 {
+			t := st.Turns[len(st.Turns)-1]
+			marks := sum(t.Marks)
+			if marks == 1 {
+				return t.Visit, "1 mark"
+			}
+			return t.Visit, strconv.Itoa(marks) + " marks"
+		}
+	}
+	return turn.Visit{}, ""
+}
+
 func latestTurnEvent(v service.GameView) string {
 	st, ok := v.State.(x01.State)
-	if !ok || len(st.Turns) == 0 || len(v.Darts) == 0 || !v.Darts[len(v.Darts)-1].IsDart() {
+	if !ok || len(st.Turns) == 0 {
 		return ""
 	}
 	t := st.Turns[len(st.Turns)-1]
-	if len(t.Darts) == 0 || t.Darts[len(t.Darts)-1].ID != v.Darts[len(v.Darts)-1].ID || !t.Complete {
+	if !isLatestVisit(v, t.Visit) || !v.Darts[len(v.Darts)-1].IsDart() {
 		return ""
 	}
 	switch {

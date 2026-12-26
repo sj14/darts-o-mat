@@ -28,6 +28,11 @@ type Texts interface {
 	Language() string
 	Offline() string
 	SoundOn() string
+	Caller() string
+	CallerOff() string
+	CallerPreview() string
+	CallerVolume() string
+	EffectsVolume() string
 	SoundOff() string
 	SoundBlocked() string
 

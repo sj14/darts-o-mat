@@ -23,6 +23,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/api"
 	"github.com/sj14/darts-o-mat/internal/server/captcha"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/controller"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/voices"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 	"github.com/sj14/darts-o-mat/internal/server/store"
 )
@@ -35,6 +36,7 @@ func main() {
 		maxLoginFailures = flag.Int("max-login-failures", 10, "failed logins a username may have within 15 minutes before it is locked for a while (a network may have 5 times as many); 0 is no limit")
 		clientIPHeader   = flag.String("client-ip-header", "", "behind a proxy: the header it passes the client's address in, e.g. X-Forwarded-For; only if all requests come through it")
 		pprofAddr        = flag.String("pprof", "", profiling.Usage)
+		voicesDir        = flag.String("voices-dir", cmp.Or(os.Getenv("DARTS_O_MAT_VOICES_DIR"), "voices"), "directory of local caller packs (or $DARTS_O_MAT_VOICES_DIR)")
 		logRequests      = flag.Bool("log-requests", false, "log every request (method, path, status, duration), e.g. for debugging")
 		noUpdateCheck    = flag.Bool("no-update-check", false, "don't ask GitHub for the latest release, so the footer never shows a newer version")
 		// The secret key is better passed in the environment: flags show up in the process list.
@@ -99,7 +101,7 @@ func main() {
 	}
 	go svc.Listen(ctx)
 	r.Mount("/api", api.New(svc).Routes())
-	r.Mount("/", controller.New(svc).Routes())
+	r.Mount("/", controller.New(svc, voices.Load(*voicesDir)).Routes())
 
 	serve(ctx, *addr, r)
 }

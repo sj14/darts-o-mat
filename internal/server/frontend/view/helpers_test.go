@@ -336,6 +336,107 @@ func TestVisitScore(t *testing.T) {
 	}
 }
 
+func TestCaller(t *testing.T) {
+	t.Parallel()
+	triple := throw.Dart{ID: 1, PlayerID: 1, Number: 20, Segment: dartboard.Triple}
+	double := throw.Dart{ID: 1, PlayerID: 1, Number: 20, Segment: dartboard.Double}
+	three := func(d throw.Dart) []throw.Dart {
+		darts := []throw.Dart{d, d, d}
+		darts[1].ID, darts[2].ID = 2, 3
+		return darts
+	}
+	misses := three(throw.Dart{ID: 1, PlayerID: 1, Segment: dartboard.Miss})
+	for _, tc := range []struct {
+		log     turn.Log
+		start   uint64
+		key, id string
+	}{
+		{turn.Log{Entries: []throw.Dart{triple}}, 501, "", ""},
+		{turn.Log{Entries: three(triple)}, 501, "180", "3"},
+		{turn.Log{Entries: misses}, 501, "0", "3"},
+		{turn.Log{Entries: append(misses, throw.Dart{ID: 4, Takeout: true}), WaitForTakeout: true}, 501, "0", "3"},
+		{turn.Log{Entries: []throw.Dart{triple}}, 40, "bust", "1"},
+		{turn.Log{Entries: []throw.Dart{double}, Legs: 2}, 40, "leg", "1"},
+		{turn.Log{Entries: []throw.Dart{double}, Legs: 1, Sets: 2}, 40, "set", "1"},
+		{turn.Log{Entries: []throw.Dart{double}}, 40, "match", "1"},
+	} {
+		v := visitView(t, x01.Settings{StartScore: tc.start, OutMode: x01.OutModeDouble}, []int64{1, 2}, tc.log)
+		got := boardSounds(v, progressOf(v))
+		if got["call"] != tc.key || got["call-id"] != tc.id {
+			t.Errorf("want %q at %q, got %v", tc.key, tc.id, got)
+		}
+	}
+}
+
+func TestCheckoutCall(t *testing.T) {
+	t.Parallel()
+	misses := []throw.Dart{
+		{ID: 1, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 2, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 3, PlayerID: 1, Segment: dartboard.Miss},
+	}
+	for _, tc := range []struct {
+		start   uint64
+		camera  bool
+		entries []throw.Dart
+		want    string
+	}{
+		{40, false, misses[:1], ""},
+		{40, false, misses, "40"},
+		{40, true, misses, ""},
+		{40, true, append(misses, throw.Dart{ID: 4, Takeout: true}), "40"},
+		{169, false, misses, ""},
+		{170, false, misses, "170"},
+	} {
+		rules := x01.Settings{StartScore: tc.start, OutMode: x01.OutModeDouble}
+		v := visitView(t, rules, []int64{1, 2}, turn.Log{Entries: tc.entries, WaitForTakeout: tc.camera})
+		v.Game.Rules = &rules
+		p := progressOf(v)
+		p.checkout = checkoutSuggestion(v, p)
+		if got := boardSounds(v, p)["checkout"]; got != tc.want {
+			t.Errorf("start %d, camera %t, %d entries: checkout %q, want %q", tc.start, tc.camera, len(tc.entries), got, tc.want)
+		}
+	}
+}
+
+func TestCricketCaller(t *testing.T) {
+	t.Parallel()
+	for _, variant := range []cricket.Variant{cricket.VariantStandard, cricket.VariantCutThroat} {
+		var darts []throw.Dart
+		throwAt := func(segment dartboard.Segment, number uint8) {
+			darts = append(darts, throw.Dart{ID: int64(len(darts) + 1), PlayerID: 1, Segment: segment, Number: number})
+		}
+		check := func(want string) {
+			t.Helper()
+			st, err := cricket.Play(cricket.Settings{Variant: variant}, []int64{1, 2}, darts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v := service.GameView{State: st, Darts: darts}
+			v.Game.Mode = game.ModeCricket
+			got := boardSounds(v, progressOf(v))
+			if got["call"] != want || got["checkout"] != "" {
+				t.Errorf("%v after %d darts: got %v, want %q", variant, len(darts), got, want)
+			}
+		}
+		throwAt(dartboard.Single, 20)
+		check("")
+		throwAt(dartboard.Single, 1)
+		throwAt(dartboard.Miss, 0)
+		check("1 mark")
+		darts = nil
+		for range 3 {
+			throwAt(dartboard.Miss, 0)
+		}
+		check("0 marks")
+		darts = nil
+		for range 3 {
+			throwAt(dartboard.Triple, 20)
+		}
+		check("9 marks")
+	}
+}
+
 func TestCricketMark(t *testing.T) {
 	t.Parallel()
 	for marks, want := range []struct{ lines, circles int }{{0, 0}, {1, 0}, {2, 0}, {2, 1}, {2, 1}} {
